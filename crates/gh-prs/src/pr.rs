@@ -8,6 +8,8 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
+
 /// A GitHub enum value as received: a variant this version knows, a value it
 /// doesn't (kept verbatim for `--json`), or null/absent.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -294,9 +296,14 @@ pub struct PullRequest {
     pub url: String,
     pub state: Reported<PrState>,
     /// Raw ISO text as GitHub sent it: sorting, display and `--json` use it
-    /// as is, and the stale nudge parses it (an unparseable one stays quiet).
+    /// as is. The stale nudges read `last_activity` instead, since every
+    /// merge of the base branch bumps it.
     pub updated_at: String,
     pub created_at: String,
+    /// The stale nudges' clock: the newest timeline event that is not a
+    /// merge commit, floored at the PR's creation. `None` is unknown (no
+    /// timeline fetched, or an undated event), and stays quiet.
+    pub last_activity: Option<Timestamp>,
     pub is_draft: bool,
     pub review_decision: Reported<ReviewDecision>,
     pub mergeable: Reported<Mergeable>,
@@ -362,6 +369,7 @@ pub(crate) mod testing {
             state: Reported::Missing,
             updated_at: "2026-07-15T12:00:00Z".to_owned(),
             created_at: "2026-07-01T12:00:00Z".to_owned(),
+            last_activity: at("2026-07-15T12:00:00Z"),
             is_draft: false,
             review_decision: Reported::Missing,
             mergeable: Reported::Missing,
@@ -391,6 +399,11 @@ pub(crate) mod testing {
 
     pub fn oid(oid: &str) -> Option<Oid> {
         Oid::new(oid)
+    }
+
+    /// A `last_activity` from ISO text.
+    pub fn at(timestamp: &str) -> Option<Timestamp> {
+        Some(timestamp.parse().unwrap())
     }
 
     pub fn my_review(state: ReviewState, commit: &str) -> Option<MyReview> {

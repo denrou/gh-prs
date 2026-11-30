@@ -41,8 +41,11 @@ By default it shows only the PRs that need your attention:
   awaiting review and have gone quiet longer than the staleness threshold
   (3 days by default). There's nothing for _you_ to do — the code is fine, CI
   is green, no conflicts — but it has been sitting long enough that pinging the
-  reviewers is warranted. Any new activity (a comment, a commit) resets the
-  clock, so it won't nag while there's discussion. A PR GitHub still labels
+  reviewers is warranted. Any new activity (a comment, a review, a commit)
+  resets the clock, so it won't nag while there's discussion; merging the base
+  branch into the PR doesn't, nor does editing its title or labels, so a PR
+  that only keeps up with its base still comes up. A rebase does reset it,
+  since nothing cheap tells it apart from new work. A PR GitHub still labels
   "changes requested" shows up here too, once you've pushed past every
   outstanding review and a reviewer is on the hook again — GitHub leaves that
   label in place until someone reviews afresh, so without this the PR would
@@ -51,7 +54,8 @@ By default it shows only the PRs that need your attention:
   the config to turn the nudge off entirely, or set `skip_weekends` to count
   only working days.
 - **Drafts gone quiet — finish or mark ready** — draft PRs you created that
-  have sat untouched longer than the same staleness threshold. A fresh draft
+  have gone quiet longer than the same staleness threshold, on the same
+  clock. A fresh draft
   is deliberately parked work-in-progress and stays out of the way (failing
   CI included — red checks are expected while iterating), but one that has
   gone quiet is probably forgotten: finish it, mark it ready, or close it.

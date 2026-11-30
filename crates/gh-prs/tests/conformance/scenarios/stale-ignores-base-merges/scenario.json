@@ -1,0 +1,121 @@
+{
+  "args": [
+    "--no-color"
+  ],
+  "gh": {
+    "viewer": "me",
+    "searches": {
+      "author": [
+        "A_MERGED_BASE",
+        "A_REVIEWED",
+        "A_DRAFT"
+      ]
+    },
+    "nodes": {
+      "A_MERGED_BASE": {
+        "number": 13,
+        "title": "Follow the base",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "createdAt": "2001-01-01T00:00:00Z",
+        "updatedAt": "2099-01-03T00:00:00Z",
+        "timelineItems": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2001-01-01T00:00:00Z",
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "createdAt": "2001-01-02T00:00:00Z"
+            },
+            {
+              "commit": {
+                "committedDate": "2099-01-02T00:00:00Z",
+                "parents": {
+                  "totalCount": 2
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2099-01-03T00:00:00Z",
+                "parents": {
+                  "totalCount": 2
+                }
+              }
+            }
+          ]
+        }
+      },
+      "A_REVIEWED": {
+        "number": 14,
+        "title": "Answer the review",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "createdAt": "2001-01-01T00:00:00Z",
+        "updatedAt": "2099-01-03T00:00:00Z",
+        "timelineItems": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2001-01-01T00:00:00Z",
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2099-01-02T00:00:00Z",
+                "parents": {
+                  "totalCount": 2
+                }
+              }
+            },
+            {
+              "submittedAt": "2099-01-03T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "A_DRAFT": {
+        "number": 16,
+        "title": "Park the layout",
+        "author": {
+          "login": "me"
+        },
+        "isDraft": true,
+        "createdAt": "2001-01-01T00:00:00Z",
+        "updatedAt": "2099-01-02T00:00:00Z",
+        "timelineItems": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2001-01-01T00:00:00Z",
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2099-01-02T00:00:00Z",
+                "parents": {
+                  "totalCount": 2
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

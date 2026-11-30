@@ -154,9 +154,12 @@ fn node_by_url(gh: &Value, url: &str) -> Option<Value> {
 }
 
 /// A scenario node over the defaults: an open, mergeable PR in
-/// `acme/widgets`, updated far in the future (so never stale), with no
-/// reviews, checks, labels or threads. `reviewThreads` is dropped when the
-/// query didn't ask for it, as GitHub does with the `@include` directive.
+/// `acme/widgets`, created and updated far in the future (so never stale),
+/// with no reviews, checks, labels, threads or timeline events. A scenario
+/// that dates `updatedAt` alone dates `createdAt` with it, so a PR updated in
+/// 2001 is stale on its empty timeline too. `reviewThreads` and
+/// `timelineItems` are dropped when the query didn't ask for them, as GitHub
+/// does with the `@include` directive.
 fn complete_node(id: &str, partial: &Value, with_threads: bool) -> Value {
     let number = partial["number"]
         .as_u64()
@@ -164,14 +167,17 @@ fn complete_node(id: &str, partial: &Value, with_threads: bool) -> Value {
     let repo = partial["repository"]["nameWithOwner"]
         .as_str()
         .unwrap_or(DEFAULT_REPO);
+    let updated = partial["updatedAt"]
+        .as_str()
+        .unwrap_or("2099-01-01T00:00:00Z");
     let mut node = json!({
         "id": id,
         "number": number,
         "title": format!("PR {number}"),
         "url": format!("https://github.com/{repo}/pull/{number}"),
         "state": "OPEN",
-        "updatedAt": "2099-01-01T00:00:00Z",
-        "createdAt": "2099-01-01T00:00:00Z",
+        "updatedAt": updated,
+        "createdAt": updated,
         "isDraft": false,
         "reviewDecision": null,
         "mergeable": "MERGEABLE",
@@ -184,6 +190,7 @@ fn complete_node(id: &str, partial: &Value, with_threads: bool) -> Value {
         "latestReviews": { "nodes": [] },
         "latestOpinionatedReviews": { "nodes": [] },
         "reviewThreads": { "nodes": [] },
+        "timelineItems": { "nodes": [] },
         "commits": { "nodes": [{ "commit": { "statusCheckRollup": null } }] },
     });
     let fields = node.as_object_mut().unwrap();
@@ -192,6 +199,7 @@ fn complete_node(id: &str, partial: &Value, with_threads: bool) -> Value {
     }
     if !with_threads {
         fields.remove("reviewThreads");
+        fields.remove("timelineItems");
     }
     node
 }

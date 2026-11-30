@@ -7,7 +7,10 @@
 ///
 /// `reviewThreads` is gated by `$withThreads`: hydrating each thread's last
 /// comment is the one measurably expensive field, and only the authored-only
-/// `unresolved` reason reads it.
+/// `unresolved` reason reads it. `timelineItems` rides on the same gate, as
+/// only the authored-only stale nudges read it: the last ten events of the
+/// kinds that count as activity, merge commits included so that a window
+/// holding nothing else still bounds the clock (`parse::last_activity`).
 pub const PR_FRAGMENT: &str = "
 fragment prFields on PullRequest {
   number
@@ -31,6 +34,23 @@ fragment prFields on PullRequest {
   latestOpinionatedReviews(first: 50) { nodes { state commit { oid } } }
   reviewThreads(first: 50) @include(if: $withThreads) {
     nodes { isResolved comments(last: 1) { nodes { author { login } } } }
+  }
+  timelineItems(
+    last: 10
+    itemTypes: [PULL_REQUEST_COMMIT, PULL_REQUEST_REVIEW, ISSUE_COMMENT,
+      HEAD_REF_FORCE_PUSHED_EVENT, READY_FOR_REVIEW_EVENT,
+      REVIEW_REQUESTED_EVENT, REOPENED_EVENT, CONVERT_TO_DRAFT_EVENT]
+  ) @include(if: $withThreads) {
+    nodes {
+      ... on PullRequestCommit { commit { committedDate parents { totalCount } } }
+      ... on PullRequestReview { submittedAt createdAt }
+      ... on IssueComment { createdAt }
+      ... on HeadRefForcePushedEvent { createdAt }
+      ... on ReadyForReviewEvent { createdAt }
+      ... on ReviewRequestedEvent { createdAt }
+      ... on ReopenedEvent { createdAt }
+      ... on ConvertToDraftEvent { createdAt }
+    }
   }
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
 }
