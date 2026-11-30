@@ -1,0 +1,122 @@
+[
+  {
+    "number": 1,
+    "repo": "acme/widgets",
+    "title": "Which storage backend?",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/issues/1",
+    "updated_at": "2099-01-06T00:00:00Z",
+    "created_at": "2099-01-01T00:00:00Z",
+    "labels": [
+      "needs-decision"
+    ],
+    "assignees": [],
+    "comments": 1,
+    "last_comment": {
+      "author": "me",
+      "created_at": "2099-01-01T00:00:00Z"
+    },
+    "roles": [
+      "author",
+      "commenter",
+      "owner"
+    ],
+    "attention": [
+      "decision"
+    ]
+  },
+  {
+    "number": 2,
+    "repo": "acme/widgets",
+    "title": "Support YAML config",
+    "author": "visitor",
+    "url": "https://github.com/acme/widgets/issues/2",
+    "updated_at": "2099-01-05T00:00:00Z",
+    "created_at": "2099-01-01T00:00:00Z",
+    "labels": [
+      "enhancement",
+      "Needs-Decision"
+    ],
+    "assignees": [],
+    "comments": 2,
+    "last_comment": {
+      "author": "visitor",
+      "created_at": "2099-01-01T00:00:00Z"
+    },
+    "roles": [
+      "commenter",
+      "owner"
+    ],
+    "attention": [
+      "decision"
+    ]
+  },
+  {
+    "number": 3,
+    "repo": "other/tool",
+    "title": "Crash on start",
+    "author": "me",
+    "url": "https://github.com/other/tool/issues/3",
+    "updated_at": "2099-01-04T00:00:00Z",
+    "created_at": "2099-01-01T00:00:00Z",
+    "labels": [
+      "needs-decision"
+    ],
+    "assignees": [],
+    "comments": 1,
+    "last_comment": {
+      "author": "maintainer",
+      "created_at": "2099-01-01T00:00:00Z"
+    },
+    "roles": [
+      "author",
+      "commenter"
+    ],
+    "attention": [
+      "reply"
+    ]
+  },
+  {
+    "number": 4,
+    "repo": "acme/widgets",
+    "title": "Typo in the README",
+    "author": "visitor",
+    "url": "https://github.com/acme/widgets/issues/4",
+    "updated_at": "2099-01-03T00:00:00Z",
+    "created_at": "2099-01-01T00:00:00Z",
+    "labels": [],
+    "assignees": [],
+    "comments": 0,
+    "last_comment": null,
+    "roles": [
+      "owner"
+    ],
+    "attention": [
+      "triage"
+    ]
+  },
+  {
+    "number": 5,
+    "repo": "acme/widgets",
+    "title": "Take over the release",
+    "author": "lead",
+    "url": "https://github.com/acme/widgets/issues/5",
+    "updated_at": "2099-01-02T00:00:00Z",
+    "created_at": "2099-01-01T00:00:00Z",
+    "labels": [
+      "needs-decision"
+    ],
+    "assignees": [
+      "me"
+    ],
+    "comments": 0,
+    "last_comment": null,
+    "roles": [
+      "assignee",
+      "owner"
+    ],
+    "attention": [
+      "decision"
+    ]
+  }
+]

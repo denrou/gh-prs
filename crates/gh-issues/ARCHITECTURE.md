@@ -6,7 +6,7 @@ How gh-issues is put together and what it promises. The workspace's shape, the s
 
 One place for the open issues that are yours to look at: those in repositories you own, and those you created, are assigned or commented on, wherever they live. It only reads GitHub.
 
-It shows what needs you first (a reply, a triage, an assignment), then the whole backlog grouped by repository, with filters, `--json`, and `--count` for a status bar. `hide`, `snooze` and `mute` are the next pull request, and are written here as they land.
+It shows what needs you first (a decision, a reply, a triage, an assignment), then the whole backlog grouped by repository, with filters, `--json`, and `--count` for a status bar. `hide`, `snooze` and `mute` are the next pull request, and are written here as they land.
 
 ## Shape
 
@@ -36,13 +36,14 @@ Same two layers as gh-prs (root `ARCHITECTURE.md`, Parsing GitHub responses): se
 
 The question is whose move it is. An issue needs you when any of these hold:
 
+- **decision** — it lives in a repository you own and carries the `needs-decision` label, whoever opened it and whoever spoke last. work-tooling's weekly issue pass (`gh issues solve`, denrou/work-tooling#54) sets the label when it asks you a question, and removes it once it reads your answer. It comments as you, so your own last word is its question and opening the issue was often you too: neither **reply** nor **triage** can tell, and the label alone says whose move it is. The name is the contract with the pass; like any label name, it is compared without case. The label in someone else's repository is theirs to decide.
 - **reply** — someone else spoke last in a thread you have a say in: you opened it, commented in it, or it is assigned to you. Your own last word calls for nothing: the ball is with them.
 - **triage** — it lives in a repository you own, someone else opened it, and nobody has taken it: you have not commented, and it is assigned to no one. A label is no sign of triage, since an issue template sets one on its own. Their own follow-up comments do not make it a **reply**, since you never spoke; answering it is the triage, after which it is a thread you have a say in.
 - **assigned** — someone else's issue is assigned to you and no reply is owed: standing work, which stays listed after your own last word. An issue you opened and took yourself is your own backlog and needs nothing.
 
-Your own backlog (issues you opened in your repositories, with nobody answering) needs nothing, which is most of it.
+Your own backlog (issues you opened in your repositories, with nobody answering and no decision asked) needs nothing, which is most of it.
 
-Unknowns read as someone else's word, yours to answer: a last commenter or an author whose account is gone is not you. An issue wrongly shown costs a glance; one wrongly withheld is a person left without an answer. Authorship and assignment are read from the issue itself as well as from the searches, so an issue of yours beyond the 1000 matches a search serves is still yours; commenting can only be known from the `commenter` search. The reasons exclude each other today, so an issue has at most one; `attention` stays a set, as in gh-prs, for the reasons to come. Logins are compared without case.
+Unknowns read as someone else's word, yours to answer: a last commenter or an author whose account is gone is not you. An issue wrongly shown costs a glance; one wrongly withheld is a person left without an answer. Authorship, assignment and ownership (the repository's owner is your login) are read from the issue itself as well as from the searches, so an issue of yours beyond the 1000 matches a search serves is still yours; commenting can only be known from the `commenter` search. The reasons exclude each other today, the first that holds in the order above, so an issue has at most one: a decision asked says more than a reply owed, and shows the issue once; `attention` stays a set, as in gh-prs, for the reasons to come. Logins are compared without case.
 
 The viewer's login comes with the searches. Without it nobody's turn can be told, so the fetch fails rather than guess.
 
@@ -50,7 +51,7 @@ Not covered: an issue that only mentions you (there is no search for it yet), an
 
 ## The view
 
-By default, the "needs you" sections come first, when there are any: `Waiting for your reply`, `New in your repositories`, `Assigned to you`, each a table of repository (in full, since two owners can have one of the same name), number, title, who is waiting (who spoke last when a reply is owed, else who opened it; `—` when unknown) and the date of the last update. Then the whole backlog, those issues included.
+By default, the "needs you" sections come first, when there are any: `A decision for you`, `Waiting for your reply`, `New in your repositories`, `Assigned to you`, each a table of repository (in full, since two owners can have one of the same name), number, title, who is waiting (who spoke last when a reply is owed, else who opened it; `—` when unknown) and the date of the last update. Then the whole backlog, those issues included.
 
 `--attention` shows the sections alone, and `✓ Nothing needs you.` when there are none. It has no `-a`, which widens to everything in `gh prs`. `--count` prints only the number of issues that need you, unstyled, for a status bar; on a failure it prints no number and exits `1`, so an error never reads as zero. `--count` with `--json` is a usage error.
 

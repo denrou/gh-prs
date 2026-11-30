@@ -61,8 +61,14 @@ pub fn json(issues: &[&Issue]) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(&rows)
 }
 
-/// The "needs you" sections, in display order.
-const SECTIONS: [(Reason, &str, Style); 3] = [
+/// The "needs you" sections, in display order. A decision comes first: a
+/// label put there to say it is your move, where the others are inferred.
+const SECTIONS: [(Reason, &str, Style); 4] = [
+    (
+        Reason::Decision,
+        "A decision for you",
+        bold(AnsiColor::Yellow),
+    ),
     (
         Reason::Reply,
         "Waiting for your reply",
