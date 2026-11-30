@@ -553,6 +553,7 @@ mod tests {
             "latestReviews": {"nodes": []},
             "latestOpinionatedReviews": {"nodes": []},
             "reviewThreads": {"nodes": []},
+            "timelineItems": {"nodes": []},
             "commits": {"nodes": [{"commit": {"statusCheckRollup": null}}]},
             "baseRef": {"associatedPullRequests": {"totalCount": 0}},
         });

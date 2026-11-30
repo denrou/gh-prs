@@ -38,20 +38,15 @@ pub struct Staleness {
 }
 
 impl Staleness {
-    /// True when `updated_at` is older than the threshold.
+    /// True when `updated` is older than the threshold.
     ///
-    /// A missing, unparseable or offset-less timestamp is not stale: the
-    /// quiet direction, since an unknown age must not cry wolf on a
-    /// possibly fresh PR. A threshold in days counts on the local calendar
-    /// (see [`Duration::until`]), so the nudge is there on the first look of
-    /// the morning, up to a day earlier than a 24-hour span would be. Under
+    /// A threshold in days counts on the local calendar (see
+    /// [`Duration::until`]), so the nudge is there on the first look of the
+    /// morning, up to a day earlier than a 24-hour span would be. Under
     /// `skip_weekends`, days are working days and hours run on a clock
     /// stopped over the weekend.
     #[must_use]
-    pub fn is_stale(&self, updated_at: &str) -> bool {
-        let Ok(updated) = updated_at.parse::<Timestamp>() else {
-            return false;
-        };
+    pub fn is_stale(&self, updated: Timestamp) -> bool {
         match self.after.unit {
             Unit::Days => self
                 .after
@@ -76,7 +71,13 @@ impl Staleness {
 #[must_use]
 pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTreeSet<Reason> {
     let conflicting = matches!(pr.mergeable, Reported::Known(Mergeable::Conflicting));
-    let stale = || staleness.is_some_and(|clock| clock.is_stale(&pr.updated_at));
+    // An unknown last activity is not stale: the quiet direction, since an
+    // unknown age must not cry wolf on a possibly fresh PR.
+    let stale = || {
+        staleness
+            .zip(pr.last_activity)
+            .is_some_and(|(clock, last)| clock.is_stale(last))
+    };
     let mut reasons = BTreeSet::new();
 
     if pr.is_draft {
@@ -272,7 +273,7 @@ fn weekend_before(local: DateTime) -> SignedDuration {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pr::testing::{my_review, oid, pr, reasons, roles};
+    use crate::pr::testing::{at, my_review, oid, pr, reasons, roles};
     use crate::pr::{ChangesRequested, MyReview, Oid};
 
     use Reason::{CiFailed, Conflict, NewCommits, Ready, Review, Stale, StaleDraft, Unresolved};
@@ -778,7 +779,7 @@ mod tests {
             let pr = PullRequest {
                 roles: roles(&[Author]),
                 review_decision: known(ReviewDecision::ReviewRequired),
-                updated_at: "2026-07-01T12:00:00Z".to_owned(),
+                last_activity: at("2026-07-01T12:00:00Z"),
                 unresolved_feedback: true,
                 ..pr()
             };
@@ -795,7 +796,7 @@ mod tests {
             PullRequest {
                 roles: roles(&[Author]),
                 review_decision: known(ReviewDecision::ReviewRequired),
-                updated_at: "2026-07-01T12:00:00Z".to_owned(),
+                last_activity: at("2026-07-01T12:00:00Z"),
                 ..pr()
             }
         }
@@ -839,7 +840,7 @@ mod tests {
         #[test]
         fn recently_active_pr_is_not_stale() {
             let pr = PullRequest {
-                updated_at: "2026-07-26T12:00:00Z".to_owned(),
+                last_activity: at("2026-07-26T12:00:00Z"),
                 ..stale_pr()
             };
             assert_eq!(timed(&pr), reasons(&[]));
@@ -848,7 +849,7 @@ mod tests {
         #[test]
         fn exactly_at_threshold_is_stale() {
             let pr = PullRequest {
-                updated_at: "2026-07-24T12:00:00Z".to_owned(),
+                last_activity: at("2026-07-24T12:00:00Z"),
                 ..stale_pr()
             };
             assert_eq!(timed(&pr), reasons(&[Stale]));
@@ -970,7 +971,7 @@ mod tests {
         #[test]
         fn answered_changes_requested_respects_the_threshold() {
             let pr = PullRequest {
-                updated_at: "2026-07-26T12:00:00Z".to_owned(),
+                last_activity: at("2026-07-26T12:00:00Z"),
                 ..answered_pr()
             };
             assert_eq!(timed(&pr), reasons(&[]));
@@ -1021,14 +1022,22 @@ mod tests {
         }
 
         #[test]
-        fn unparseable_updated_at_is_not_stale() {
-            for bad in ["", "not-a-date"] {
-                let pr = PullRequest {
-                    updated_at: bad.to_owned(),
-                    ..stale_pr()
-                };
-                assert_eq!(timed(&pr), reasons(&[]), "{bad:?}");
-            }
+        fn unknown_last_activity_is_not_stale() {
+            let pr = PullRequest {
+                last_activity: None,
+                ..stale_pr()
+            };
+            assert_eq!(timed(&pr), reasons(&[]));
+        }
+
+        #[test]
+        fn a_fresh_update_does_not_hold_back_the_nudge() {
+            // Merging the base bumps updatedAt, not the last activity.
+            let pr = PullRequest {
+                updated_at: "2026-07-27T11:00:00Z".to_owned(),
+                ..stale_pr()
+            };
+            assert_eq!(timed(&pr), reasons(&[Stale]));
         }
     }
 
@@ -1042,14 +1051,14 @@ mod tests {
             PullRequest {
                 roles: roles(&[Author]),
                 is_draft: true,
-                updated_at: "2026-07-01T12:00:00Z".to_owned(),
+                last_activity: at("2026-07-01T12:00:00Z"),
                 ..pr()
             }
         }
 
         fn fresh_draft() -> PullRequest {
             PullRequest {
-                updated_at: FRESH.to_owned(),
+                last_activity: at(FRESH),
                 ..draft()
             }
         }
@@ -1151,14 +1160,12 @@ mod tests {
         }
 
         #[test]
-        fn unparseable_updated_at_is_not_stale_draft() {
-            for bad in ["", "not-a-date"] {
-                let pr = PullRequest {
-                    updated_at: bad.to_owned(),
-                    ..draft()
-                };
-                assert_eq!(timed(&pr), reasons(&[]), "{bad:?}");
-            }
+        fn unknown_last_activity_is_not_stale_draft() {
+            let pr = PullRequest {
+                last_activity: None,
+                ..draft()
+            };
+            assert_eq!(timed(&pr), reasons(&[]));
         }
     }
 
@@ -1166,7 +1173,7 @@ mod tests {
         use super::*;
 
         fn stale(updated: &str) -> bool {
-            utc_clock().is_stale(updated)
+            utc_clock().is_stale(updated.parse().unwrap())
         }
 
         #[test]
@@ -1183,19 +1190,6 @@ mod tests {
         fn boundary_is_stale() {
             assert!(stale("2026-07-24T12:00:00Z"));
         }
-
-        #[test]
-        fn unparseable_is_not_stale() {
-            for bad in ["", "not-a-date", "2026-13-99"] {
-                assert!(!stale(bad), "{bad:?}");
-            }
-        }
-
-        #[test]
-        fn naive_timestamp_is_not_stale() {
-            // Without an offset it can't be compared safely: no nudge.
-            assert!(!stale("2026-07-01T12:00:00"));
-        }
     }
 
     /// A threshold in days counts local calendar days, not 24-hour spans.
@@ -1203,7 +1197,7 @@ mod tests {
         use super::*;
 
         fn stale(updated: Timestamp, now: Timestamp, after: Duration) -> bool {
-            clock(now, after, false, paris()).is_stale(&updated.to_string())
+            clock(now, after, false, paris()).is_stale(updated)
         }
 
         #[test]
@@ -1247,14 +1241,6 @@ mod tests {
                 Duration::hours(72)
             ));
         }
-
-        #[test]
-        fn offsets_in_the_timestamp_are_honoured() {
-            // GitHub sends UTC, but any explicit offset reads the same.
-            let clock = clock(at_paris(2026, 7, 23, 0, 0), STALE_AFTER, false, paris());
-            assert!(clock.is_stale("2026-07-20T16:00:00+02:00"));
-            assert!(!clock.is_stale("2026-07-21T00:30:00+02:00"));
-        }
     }
 
     /// Saturdays and Sundays do not count, on the local calendar.
@@ -1262,7 +1248,7 @@ mod tests {
         use super::*;
 
         fn stale(updated: Timestamp, now: Timestamp, after: Duration) -> bool {
-            clock(now, after, true, paris()).is_stale(&updated.to_string())
+            clock(now, after, true, paris()).is_stale(updated)
         }
 
         #[test]
@@ -1270,7 +1256,7 @@ mod tests {
             // Thursday 10:00 → Monday 10:00: four calendar days, one working.
             let (updated, now) = (at_paris(2026, 7, 23, 10, 0), at_paris(2026, 7, 27, 10, 0));
             assert!(!stale(updated, now, STALE_AFTER));
-            assert!(clock(now, STALE_AFTER, false, paris()).is_stale(&updated.to_string()));
+            assert!(clock(now, STALE_AFTER, false, paris()).is_stale(updated));
         }
 
         #[test]
@@ -1381,14 +1367,6 @@ mod tests {
             assert!(!stale(updated, now, STALE_AFTER));
             assert!(!stale(updated, now, Duration::hours(72)));
         }
-
-        #[test]
-        fn unusable_timestamp_stays_quiet() {
-            let clock = clock(NOW.parse().unwrap(), STALE_AFTER, true, paris());
-            for bad in ["", "not-a-date", "2026-07-01T12:00:00"] {
-                assert!(!clock.is_stale(bad), "{bad:?}");
-            }
-        }
     }
 
     /// Both nudges take the working-time clock under skip_weekends.
@@ -1405,8 +1383,8 @@ mod tests {
             attention_reasons(pr, Some(&clock))
         }
 
-        fn thursday() -> String {
-            at_paris(2026, 7, 23, 10, 0).to_string()
+        fn thursday() -> Option<Timestamp> {
+            Some(at_paris(2026, 7, 23, 10, 0))
         }
 
         #[test]
@@ -1414,7 +1392,7 @@ mod tests {
             let pr = PullRequest {
                 roles: roles(&[Author]),
                 review_decision: known(ReviewDecision::ReviewRequired),
-                updated_at: thursday(),
+                last_activity: thursday(),
                 ..pr()
             };
             assert_eq!(reasons_on_monday(&pr, true), reasons(&[]));
@@ -1426,7 +1404,7 @@ mod tests {
             let pr = PullRequest {
                 roles: roles(&[Author]),
                 is_draft: true,
-                updated_at: thursday(),
+                last_activity: thursday(),
                 ..pr()
             };
             assert_eq!(reasons_on_monday(&pr, true), reasons(&[]));

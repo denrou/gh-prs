@@ -15,6 +15,7 @@
 use std::collections::BTreeSet;
 
 use gh_common::ui::strip_control_characters;
+use jiff::Timestamp;
 use serde::Deserialize;
 
 use super::fetch::{LABEL_PAGE_LIMIT, REVIEW_PAGE_LIMIT};
@@ -61,6 +62,7 @@ pub(super) struct RawPr {
     latest_reviews: Option<Connection<Review>>,
     latest_opinionated_reviews: Option<Connection<Review>>,
     review_threads: Option<Connection<Thread>>,
+    timeline_items: Option<Connection<TimelineItem>>,
     commits: Option<Connection<CommitNode>>,
 }
 
@@ -121,6 +123,24 @@ struct Thread {
 #[derive(Deserialize)]
 struct Comment {
     author: Option<Actor>,
+}
+
+/// One timeline event. The fragment asks each kind for its one date, so the
+/// fields present tell the kind: `commit` for a pushed commit, `submittedAt`
+/// for a review, `createdAt` for the rest.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TimelineItem {
+    commit: Option<TimelineCommit>,
+    submitted_at: Option<String>,
+    created_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TimelineCommit {
+    committed_date: Option<String>,
+    parents: Option<Count>,
 }
 
 #[derive(Deserialize)]
@@ -239,6 +259,7 @@ pub(super) fn to_pull_request(
         state: reported(raw.state.as_deref(), "state", &mut report),
         updated_at: raw.updated_at.clone().unwrap_or_default(),
         created_at: raw.created_at.clone().unwrap_or_default(),
+        last_activity: last_activity(raw.created_at.as_deref(), raw.timeline_items.as_ref()),
         is_draft: raw.is_draft.unwrap_or(false),
         review_decision: reported(
             raw.review_decision.as_deref(),
@@ -316,6 +337,59 @@ fn checks(
     }
 }
 
+/// The stale nudges' clock: the newest event in the timeline window that is
+/// not a merge of the base branch, floored at the PR's creation, since the
+/// first commits usually predate it. `updatedAt` can't serve: every "update
+/// branch" merge bumps it, so a PR that only follows its base never aged.
+///
+/// A window of merges and nothing else says only that the last activity is
+/// older than its oldest merge, so that bound stands in: still stale once it
+/// is past the threshold, quiet before. Only a commit with two parents or
+/// more is skipped; an unknown parent count counts as activity. Anything
+/// else unknown (no block, a null node, a missing or unparseable date, no
+/// creation date) is `None`, which keeps the nudges quiet.
+fn last_activity(
+    created_at: Option<&str>,
+    timeline: Option<&Connection<TimelineItem>>,
+) -> Option<Timestamp> {
+    let created = timestamp(created_at)?;
+    let mut newest: Option<Timestamp> = None;
+    let mut oldest_merge: Option<Timestamp> = None;
+    for item in timeline?.nodes.as_ref()? {
+        let item = item.as_ref()?;
+        let (date, is_merge) = match &item.commit {
+            Some(commit) => (
+                commit.committed_date.as_deref(),
+                commit
+                    .parents
+                    .as_ref()
+                    .and_then(|parents| parents.total_count)
+                    .is_some_and(|count| count > 1),
+            ),
+            None => (
+                item.submitted_at.as_deref().or(item.created_at.as_deref()),
+                false,
+            ),
+        };
+        let at = timestamp(date)?;
+        if is_merge {
+            oldest_merge = Some(oldest_merge.map_or(at, |oldest| oldest.min(at)));
+        } else {
+            newest = Some(newest.map_or(at, |newest| newest.max(at)));
+        }
+    }
+    Some(
+        newest
+            .or(oldest_merge)
+            .map_or(created, |at| at.max(created)),
+    )
+}
+
+/// An ISO timestamp with its offset; anything else is unknown.
+fn timestamp(text: Option<&str>) -> Option<Timestamp> {
+    text?.parse().ok()
+}
+
 fn login(actor: Option<&Actor>) -> Option<&str> {
     actor.and_then(|a| a.login.as_deref())
 }
@@ -368,6 +442,7 @@ mod tests {
             "latestReviews": {"nodes": []},
             "latestOpinionatedReviews": {"nodes": []},
             "reviewThreads": {"nodes": []},
+            "timelineItems": {"nodes": []},
             "commits": {"nodes": [{"commit": {"statusCheckRollup": null}}]},
             "baseRef": {"associatedPullRequests": {"totalCount": 0}},
         });
@@ -828,5 +903,104 @@ mod tests {
             with(json!({"labels": {"nodes": names[1..]}})).labels,
             Labels::Complete(_)
         ));
+    }
+
+    mod last_activity {
+        use super::*;
+        use crate::pr::testing::at;
+
+        /// The node's `createdAt`.
+        const CREATED: &str = "2026-07-01T09:30:00Z";
+
+        fn commit(date: &str, parents: u64) -> Value {
+            json!({"commit": {"committedDate": date, "parents": {"totalCount": parents}}})
+        }
+
+        fn activity(items: Value) -> Option<Timestamp> {
+            with(json!({"timelineItems": {"nodes": items}})).last_activity
+        }
+
+        #[test]
+        fn merges_of_the_base_do_not_count() {
+            let items = json!([
+                commit("2026-07-10T12:00:00Z", 1),
+                commit("2026-07-20T12:00:00Z", 2),
+                commit("2026-07-25T12:00:00Z", 2),
+            ]);
+            assert_eq!(activity(items), at("2026-07-10T12:00:00Z"));
+        }
+
+        #[test]
+        fn newest_counted_event_of_any_kind_wins() {
+            let items = json!([
+                commit("2026-07-10T12:00:00Z", 1),
+                {"submittedAt": "2026-07-14T12:00:00Z"},
+                {"createdAt": "2026-07-12T12:00:00Z"},
+                commit("2026-07-20T12:00:00Z", 2),
+            ]);
+            assert_eq!(activity(items), at("2026-07-14T12:00:00Z"));
+        }
+
+        #[test]
+        fn floored_at_creation() {
+            // The first commits usually predate the PR.
+            assert_eq!(
+                activity(json!([commit("2026-06-20T12:00:00Z", 1)])),
+                at(CREATED)
+            );
+            assert_eq!(activity(json!([])), at(CREATED));
+        }
+
+        #[test]
+        fn a_window_of_merges_only_is_bounded_by_its_oldest() {
+            let items = json!([
+                commit("2026-07-20T12:00:00Z", 2),
+                commit("2026-07-18T12:00:00Z", 2),
+            ]);
+            assert_eq!(activity(items), at("2026-07-18T12:00:00Z"));
+            let before_creation = json!([commit("2026-06-20T12:00:00Z", 2)]);
+            assert_eq!(activity(before_creation), at(CREATED));
+        }
+
+        #[test]
+        fn unknown_parents_count_as_activity() {
+            let items = json!([
+                commit("2026-07-10T12:00:00Z", 1),
+                {"commit": {"committedDate": "2026-07-20T12:00:00Z", "parents": null}},
+                {"commit": {"committedDate": "2026-07-22T12:00:00Z", "parents": {"totalCount": null}}},
+            ]);
+            assert_eq!(activity(items), at("2026-07-22T12:00:00Z"));
+        }
+
+        #[test]
+        fn offsets_in_commit_dates_are_honoured() {
+            let items = json!([commit("2026-07-20T16:00:00+02:00", 1)]);
+            assert_eq!(activity(items), at("2026-07-20T14:00:00Z"));
+        }
+
+        #[test]
+        fn anything_unknown_is_unknown() {
+            assert_eq!(parse(without("timelineItems")).last_activity, None);
+            assert_eq!(with(json!({"timelineItems": null})).last_activity, None);
+            assert_eq!(
+                with(json!({"timelineItems": {"nodes": null}})).last_activity,
+                None
+            );
+            let dated = commit("2026-07-10T12:00:00Z", 1);
+            for odd in [
+                json!(null),
+                json!({}),
+                json!({"submittedAt": null}),
+                json!({"createdAt": "not a date"}),
+                json!({"createdAt": "2026-07-10T12:00:00"}),
+                json!({"commit": null}),
+                json!({"commit": {"committedDate": null, "parents": {"totalCount": 2}}}),
+            ] {
+                assert_eq!(activity(json!([dated, odd])), None, "{odd}");
+            }
+            let mut uncreated = node(json!({"timelineItems": {"nodes": [dated]}}));
+            uncreated["createdAt"] = json!(null);
+            assert_eq!(parse(uncreated).last_activity, None);
+        }
     }
 }

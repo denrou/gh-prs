@@ -40,4 +40,4 @@ Written down because none of them can be read from the code.
 - **Public repo, MIT**, like slack.
 - **A Cargo workspace (2026-11-10).** `gh issues`, the same idea for issues, needs the same plumbing (the `gh` runner, the stores, durations, the table and the conformance harness), and a second repository would have copied about ten modules and let them drift. So the tools are crates of one workspace, with one version, one release and one formula (`gh-prs`, which installs `gh-issues` too: a second formula would have meant a second archive and a second thing to upgrade). The repository keeps its name. A module moves to `gh-common` once the second tool uses it unchanged, not before (ARCHITECTURE.md, Shape). Grouping every `gh` alias in one repository was set aside: `gh-notifications` is Python and shares no code.
 
-A decision taken but not built yet lives in its issue, with the design: the stale nudge ignoring merges of the base branch (2026-10-27) is #21.
+A decision taken but not built yet lives in its issue, with the design.

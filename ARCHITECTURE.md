@@ -95,7 +95,9 @@ Every fail-safe rule below is about unknown values, so the rule is:
 - **Collapsed at parse time, because every consumer agrees:** `checks` (an
   unrecognised or missing rollup state, or a missing `commits` block, becomes
   `Pending`; no rollup at all on the head commit is `NoneConfigured`), `stacked` (an unknown
-  count becomes `true`), `unresolved_feedback` (one consumer).
+  count becomes `true`), `unresolved_feedback` (one consumer), `last_activity`
+  (one consumer, the stale nudges: the timeline reduced to one date, `None`
+  when anything in it is unknown).
 - **Carried to the policy code:** `mergeable` (**ready** wants positive
   evidence, while **review** keeps `UNKNOWN` visible), `review_decision`
   (see Merging), `labels` (only the mute rules can say what an incomplete
@@ -189,7 +191,7 @@ however many searches matched it — is hydrated by `hydrate()`
 (`nodes(ids:)`) in batches of `HYDRATE_BATCH` (15): review decision,
 mergeability, CI rollup state, `latestReviews`, `latestOpinionatedReviews`,
 `reviewRequests`, `reviewThreads` (resolution state plus each thread's last
-commenter). The split exists because GitHub answers HTTP 502 to any request
+commenter), `timelineItems` (the last ten events the stale clock reads). The split exists because GitHub answers HTTP 502 to any request
 running past ~10s, and a single hydrated 50-PR search reached it (seen on
 `involves` and `reviewed-by`); batches of 15 take 2–5s. Both phases go
 through `gather()`: `MAX_PARALLEL` (8) workers on `std::thread::scope`
@@ -202,7 +204,10 @@ the default view, about 40 for `-a`). `reviewThreads` is gated by an
 search matched, because hydrating each thread's last comment is the one
 measurably expensive fragment field (~+1s on `involves`, ~+3% on `author`;
 `isResolved` alone costs nothing) and only the authored-only **unresolved**
-reason reads it. A PR deleted between the two phases (a null node, which GitHub reports
+reason reads it. `timelineItems` rides on the same gate, since only the
+authored-only stale nudges read it; it measured within run-to-run noise
+(hydrating 12 authored PRs: 3.0–3.9 s without it, 2.9–3.4 s with 10 or 20
+events). A PR deleted between the two phases (a null node, which GitHub reports
 with a `NOT_FOUND` error that `nodes_by_id()` forgives) or positively
 closed/merged is dropped: the searches only match open PRs.
 Each PR's reasons come from the pure `attention_reasons()`.
@@ -321,8 +326,8 @@ A non-draft PR needs attention when any of these hold:
   also the only search that can grant the `author` role this reason requires.
 - **stale** — a soft nudge: you authored it, it's still awaiting review
   (`awaiting_review`), nothing else actionable fired (no
-  `ready`/`ci-failed`/`conflict`/`unresolved`), and it has gone untouched (`updatedAt`)
-  longer than the staleness threshold — time to ping the reviewers. The
+  `ready`/`ci-failed`/`conflict`/`unresolved`), and it has gone quiet (its
+  last activity, below) longer than the staleness threshold — time to ping the reviewers. The
   threshold is `DEFAULT_STALE_AFTER` (3 days), overridable via `config.json`'s
   `stale_after` or the `--stale-after` flag, counted in calendar days (or
   working days when `skip_weekends` is set; see Configuration). Disabled entirely without a
@@ -332,6 +337,25 @@ A non-draft PR needs attention when any of these hold:
   carve-out below — because a nudge is additive and non-actionable:
   defaulting an unknown to "stale" would fabricate a reason on a PR that may
   be perfectly fresh, or genuinely the author's to rework.
+
+  The clock is `last_activity`, not `updatedAt`: GitHub bumps `updatedAt` on
+  every event, an "update branch" merge of the base included, so a PR that
+  only followed its base never went stale, and GitHub has no "updated, merges
+  excluded". `to_pull_request()` rebuilds it from the last ten timeline
+  events of the kinds that count (commits, reviews, comments, force pushes,
+  ready for review, review requests, reopening, conversion to draft; a thread
+  reply arrives as a `COMMENTED` review) as the newest one that is not a
+  commit with two parents or more, floored at `createdAt`, since the first
+  commits usually predate the PR. A window of merges and nothing else says
+  only that the activity is older than its oldest merge, so that bound stands
+  in: stale once it is past the threshold, quiet before. A missing block, a
+  null node or an undated event makes the clock unknown, which stays quiet; a
+  commit of unknown parentage counts as activity. Known limits: a rebase
+  still resets the clock (the rewritten commits carry fresh committer dates,
+  and nothing cheap tells a rebase from an amend, so the quiet direction
+  wins); a label or title edit no longer does, deliberately, as neither is
+  reviewer activity; a commit counts from its committer date, not from its
+  push. The tables' date column stays `updatedAt`.
 
   "Awaiting review" means not yet `APPROVED` (that's waiting to merge, not a
   reviewer nudge) and not a `CHANGES_REQUESTED` you are still reworking — with
@@ -372,8 +396,8 @@ authored-draft reasons do:
 
 - **conflict** — same meaning as above: the base moved underneath the draft,
   and resolving early is cheaper than later.
-- **stale-draft** — the draft counterpart of **stale**: the draft has sat
-  untouched (`updatedAt`) past the same staleness threshold — likely
+- **stale-draft** — the draft counterpart of **stale**: the draft has gone
+  quiet (the same `last_activity` clock) past the same staleness threshold — likely
   forgotten; time to finish it, mark it ready, or close it. Fires regardless
   of any review decision on the draft (the nudge is about the parked draft,
   not about waiting on reviewers), is suppressed while the draft is

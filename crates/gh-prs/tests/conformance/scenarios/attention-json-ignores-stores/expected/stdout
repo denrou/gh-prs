@@ -219,7 +219,7 @@
       "stale"
     ],
     "updatedAt": "2001-01-01T00:00:00Z",
-    "createdAt": "2099-01-01T00:00:00Z"
+    "createdAt": "2001-01-01T00:00:00Z"
   },
   {
     "repo": "acme/widgets",
@@ -247,6 +247,6 @@
       "stale-draft"
     ],
     "updatedAt": "2001-01-01T00:00:00Z",
-    "createdAt": "2099-01-01T00:00:00Z"
+    "createdAt": "2001-01-01T00:00:00Z"
   }
 ]
