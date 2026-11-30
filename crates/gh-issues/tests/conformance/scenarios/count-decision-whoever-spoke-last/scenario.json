@@ -1,0 +1,173 @@
+{
+  "args": [
+    "--count"
+  ],
+  "gh": {
+    "searches": {
+      "author": [
+        "I_1",
+        "I_3",
+        "I_6"
+      ],
+      "user": [
+        "I_1",
+        "I_2",
+        "I_4",
+        "I_5"
+      ],
+      "commenter": [
+        "I_1",
+        "I_2",
+        "I_3"
+      ],
+      "assignee": [
+        "I_5"
+      ]
+    },
+    "nodes": {
+      "I_1": {
+        "number": 1,
+        "title": "Which storage backend?",
+        "updatedAt": "2099-01-06T00:00:00Z",
+        "author": {
+          "login": "me"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "needs-decision"
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "createdAt": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "I_2": {
+        "number": 2,
+        "title": "Support YAML config",
+        "updatedAt": "2099-01-05T00:00:00Z",
+        "author": {
+          "login": "visitor"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "enhancement"
+            },
+            {
+              "name": "Needs-Decision"
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 2,
+          "nodes": [
+            {
+              "author": {
+                "login": "visitor"
+              },
+              "createdAt": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "I_3": {
+        "number": 3,
+        "title": "Crash on start",
+        "repository": {
+          "nameWithOwner": "other/tool"
+        },
+        "updatedAt": "2099-01-04T00:00:00Z",
+        "author": {
+          "login": "me"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "needs-decision"
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "maintainer"
+              },
+              "createdAt": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "I_4": {
+        "number": 4,
+        "title": "Typo in the README",
+        "updatedAt": "2099-01-03T00:00:00Z",
+        "author": {
+          "login": "visitor"
+        }
+      },
+      "I_5": {
+        "number": 5,
+        "title": "Take over the release",
+        "updatedAt": "2099-01-02T00:00:00Z",
+        "author": {
+          "login": "lead"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "needs-decision"
+            }
+          ]
+        },
+        "assignees": {
+          "nodes": [
+            {
+              "login": "me"
+            }
+          ]
+        }
+      },
+      "I_6": {
+        "number": 6,
+        "title": "Waiting on upstream",
+        "repository": {
+          "nameWithOwner": "other/tool"
+        },
+        "updatedAt": "2099-01-01T00:00:00Z",
+        "author": {
+          "login": "me"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "needs-decision"
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "createdAt": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

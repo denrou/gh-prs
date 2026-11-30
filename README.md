@@ -312,6 +312,10 @@ It finds the issues in repositories you own, and those you created, are
 assigned or commented on, wherever they live. What needs you comes first,
 then the whole backlog grouped by repository:
 
+- **A decision for you** — an issue in a repository you own carries the
+  `needs-decision` label, whoever opened it and whoever spoke last: the label
+  says the move is yours, which the comments cannot when a script asks you
+  questions under your own login. It stays here until the label is removed.
 - **Waiting for your reply** — someone else spoke last on an issue you
   opened, commented on or are assigned.
 - **New in your repositories** — someone opened an issue in a repository you
@@ -319,8 +323,8 @@ then the whole backlog grouped by repository:
 - **Assigned to you** — someone else's issue handed to you, when no reply is
   owed.
 
-Your own quiet backlog (issues you opened, with nobody answering) needs
-nothing, and is only listed.
+Your own quiet backlog (issues you opened, with nobody answering and no
+decision asked) needs nothing, and is only listed.
 
 It comes with `gh-prs`: the Homebrew formula installs both binaries (from
 0.20.0 on), and so does the release archive. Elsewhere, build it from the

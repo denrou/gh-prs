@@ -1,0 +1,20 @@
+A decision for you (3)
+acme/widgets  #1  Which storage backend?  me       2099-01-06
+acme/widgets  #2  Support YAML config     visitor  2099-01-05
+acme/widgets  #5  Take over the release   lead     2099-01-02
+
+Waiting for your reply (1)
+other/tool  #3  Crash on start  maintainer  2099-01-04
+
+New in your repositories (1)
+acme/widgets  #4  Typo in the README  visitor  2099-01-03
+
+acme/widgets (4)
+#1  Which storage backend?  needs-decision               2099-01-06
+#2  Support YAML config     enhancement, Needs-Decision  2099-01-05
+#4  Typo in the README                                   2099-01-03
+#5  Take over the release   needs-decision               2099-01-02
+
+other/tool (2)
+#3  Crash on start       needs-decision  2099-01-04
+#6  Waiting on upstream  needs-decision  2099-01-01

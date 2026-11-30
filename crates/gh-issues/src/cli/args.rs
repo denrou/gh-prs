@@ -31,7 +31,8 @@ pub struct Cli {
     #[arg(short = 'l', long = "label", value_name = "NAME")]
     pub label: Vec<String>,
 
-    /// only the issues that need you: a reply, a triage, or assigned to you
+    /// only the issues that need you: a decision, a reply, a triage, or
+    /// assigned to you
     // Deliberate: no `-a`, which widens to everything in `gh prs`.
     #[arg(long = "attention")]
     pub attention: bool,

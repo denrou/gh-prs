@@ -46,6 +46,9 @@ impl Role {
 pub enum Reason {
     /// Assigned to the viewer, and nothing more pressing.
     Assigned,
+    /// Labelled as waiting on the viewer's decision, in a repository of
+    /// theirs.
+    Decision,
     /// Someone else spoke last in a thread the viewer has a say in.
     Reply,
     /// Opened by someone else in a repository of the viewer's, untouched.
@@ -53,13 +56,14 @@ pub enum Reason {
 }
 
 impl Reason {
-    pub const ALL: [Self; 3] = [Self::Assigned, Self::Reply, Self::Triage];
+    pub const ALL: [Self; 4] = [Self::Assigned, Self::Decision, Self::Reply, Self::Triage];
 
     /// How `--json` names the reason.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Assigned => "assigned",
+            Self::Decision => "decision",
             Self::Reply => "reply",
             Self::Triage => "triage",
         }

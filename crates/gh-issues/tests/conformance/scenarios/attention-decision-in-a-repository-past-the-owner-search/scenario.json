@@ -1,0 +1,81 @@
+{
+  "args": [
+    "--attention",
+    "--no-color"
+  ],
+  "gh": {
+    "searches": {
+      "author": [
+        "I_1",
+        "I_2"
+      ],
+      "user": [],
+      "commenter": [
+        "I_1"
+      ]
+    },
+    "issueCounts": {
+      "user": 1500
+    },
+    "nodes": {
+      "I_1": {
+        "number": 1,
+        "title": "Which storage backend?",
+        "repository": {
+          "nameWithOwner": "Me/notes"
+        },
+        "updatedAt": "2099-01-02T00:00:00Z",
+        "author": {
+          "login": "me"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "needs-decision"
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "createdAt": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "I_2": {
+        "number": 2,
+        "title": "Waiting on upstream",
+        "repository": {
+          "nameWithOwner": "meta/notes"
+        },
+        "updatedAt": "2099-01-01T00:00:00Z",
+        "author": {
+          "login": "me"
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "needs-decision"
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "createdAt": "2099-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
