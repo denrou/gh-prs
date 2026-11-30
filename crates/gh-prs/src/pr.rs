@@ -301,8 +301,8 @@ pub struct PullRequest {
     pub updated_at: String,
     pub created_at: String,
     /// The stale nudges' clock: the newest timeline event that is not a
-    /// merge of the base branch, floored at the PR's creation. `None` is
-    /// unknown (no timeline fetched, or an undated event), and stays quiet.
+    /// merge commit, floored at the PR's creation. `None` is unknown (no
+    /// timeline fetched, or an undated event), and stays quiet.
     pub last_activity: Option<Timestamp>,
     pub is_draft: bool,
     pub review_decision: Reported<ReviewDecision>,

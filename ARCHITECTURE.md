@@ -344,7 +344,8 @@ A non-draft PR needs attention when any of these hold:
   excluded". `to_pull_request()` rebuilds it from the last ten timeline
   events of the kinds that count (commits, reviews, comments, force pushes,
   ready for review, review requests, reopening, conversion to draft; a thread
-  reply arrives as a `COMMENTED` review) as the newest one that is not a
+  reply arrives as a `COMMENTED` review, and a review still pending is dated
+  by its `createdAt`) as the newest one that is not a
   commit with two parents or more, floored at `createdAt`, since the first
   commits usually predate the PR. A window of merges and nothing else says
   only that the activity is older than its oldest merge, so that bound stands
@@ -355,7 +356,11 @@ A non-draft PR needs attention when any of these hold:
   and nothing cheap tells a rebase from an amend, so the quiet direction
   wins); a label or title edit no longer does, deliberately, as neither is
   reviewer activity; a commit counts from its committer date, not from its
-  push. The tables' date column stays `updatedAt`.
+  push; any merge commit is skipped, not only one of the base (a merge of
+  another branch, a conflict resolved in GitHub's editor), since the parent
+  count is all the timeline tells; and an event counts whoever made it, so a
+  bot commenting or reviewing on every push still resets the clock, as it
+  did `updatedAt`. The tables' date column stays `updatedAt`.
 
   "Awaiting review" means not yet `APPROVED` (that's waiting to merge, not a
   reviewer nudge) and not a `CHANGES_REQUESTED` you are still reworking — with

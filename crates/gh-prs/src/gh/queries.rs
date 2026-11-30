@@ -43,7 +43,7 @@ fragment prFields on PullRequest {
   ) @include(if: $withThreads) {
     nodes {
       ... on PullRequestCommit { commit { committedDate parents { totalCount } } }
-      ... on PullRequestReview { submittedAt }
+      ... on PullRequestReview { submittedAt createdAt }
       ... on IssueComment { createdAt }
       ... on HeadRefForcePushedEvent { createdAt }
       ... on ReadyForReviewEvent { createdAt }

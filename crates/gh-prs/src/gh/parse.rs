@@ -125,9 +125,10 @@ struct Comment {
     author: Option<Actor>,
 }
 
-/// One timeline event. The fragment asks each kind for its one date, so the
+/// One timeline event. The fragment asks each kind for its dates, so the
 /// fields present tell the kind: `commit` for a pushed commit, `submittedAt`
-/// for a review, `createdAt` for the rest.
+/// for a review (with `createdAt`, which dates one still pending), and
+/// `createdAt` for the rest.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TimelineItem {
@@ -338,16 +339,18 @@ fn checks(
 }
 
 /// The stale nudges' clock: the newest event in the timeline window that is
-/// not a merge of the base branch, floored at the PR's creation, since the
-/// first commits usually predate it. `updatedAt` can't serve: every "update
-/// branch" merge bumps it, so a PR that only follows its base never aged.
+/// not a merge commit, floored at the PR's creation, since the first commits
+/// usually predate it. `updatedAt` can't serve: every "update branch" merge
+/// bumps it, so a PR that only follows its base never aged. Any merge commit
+/// is skipped, not only one of the base: the parent count is all there is.
 ///
 /// A window of merges and nothing else says only that the last activity is
 /// older than its oldest merge, so that bound stands in: still stale once it
-/// is past the threshold, quiet before. Only a commit with two parents or
-/// more is skipped; an unknown parent count counts as activity. Anything
-/// else unknown (no block, a null node, a missing or unparseable date, no
-/// creation date) is `None`, which keeps the nudges quiet.
+/// is past the threshold, quiet before. An unknown parent count counts as
+/// activity. A review still pending has no `submittedAt` and is dated by its
+/// `createdAt`. Anything else unknown (no block, a null node, a missing or
+/// unparseable date, no creation date) is `None`, which keeps the nudges
+/// quiet.
 fn last_activity(
     created_at: Option<&str>,
     timeline: Option<&Connection<TimelineItem>>,
@@ -939,6 +942,17 @@ mod tests {
                 commit("2026-07-20T12:00:00Z", 2),
             ]);
             assert_eq!(activity(items), at("2026-07-14T12:00:00Z"));
+        }
+
+        #[test]
+        fn a_review_counts_when_submitted_and_a_pending_one_when_started() {
+            let submitted = json!([
+                {"submittedAt": "2026-07-14T12:00:00Z", "createdAt": "2026-07-13T12:00:00Z"},
+            ]);
+            assert_eq!(activity(submitted), at("2026-07-14T12:00:00Z"));
+            // Left pending and forgotten, it must not silence the nudge for good.
+            let pending = json!([{"submittedAt": null, "createdAt": "2026-07-13T12:00:00Z"}]);
+            assert_eq!(activity(pending), at("2026-07-13T12:00:00Z"));
         }
 
         #[test]
