@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use serde_json::Value;
 
 use super::parse::{RawPr, Unrecognised, to_pull_request};
-use super::queries::{COUNT_QUERY, SEARCH_QUERY, hydrate_query, pr_query};
+use super::queries::{SEARCH_QUERY, hydrate_query, pr_query};
 use super::{GhError, Runner, SearchResult, Task, flags, gather, graphql, nodes_by_id, search_ids};
 use crate::adopt::{AdoptRule, is_adopted};
 use crate::attention::{Staleness, attention_reasons};
@@ -64,34 +64,6 @@ impl Search<'_> {
                 format!("{OPEN_PRS} author:{author} author:app/{author} repo:{repo}")
             }
         }
-    }
-}
-
-/// The exact number of open PRs matching one qualifier's search, without
-/// hydrating anything. Exact even beyond the node cap.
-pub fn count_prs(runner: &dyn Runner, qualifier: Role) -> Result<u64, GhError> {
-    let context = format!("Count '{}'", qualifier.as_str());
-    let data = graphql(
-        runner,
-        &context,
-        &flags(&[
-            ("-f", format!("query={COUNT_QUERY}")),
-            ("-f", format!("q={}", search_string(qualifier))),
-        ]),
-    )?;
-    let missing = || {
-        GhError(format!(
-            "{context}: response has no issueCount (unexpected shape)"
-        ))
-    };
-    let count = data
-        .get("results")
-        .and_then(|results| results.get("issueCount"))
-        .ok_or_else(missing)?;
-    if count.is_null() {
-        Ok(0)
-    } else {
-        count.as_u64().ok_or_else(missing)
     }
 }
 
@@ -986,28 +958,6 @@ mod tests {
             assert_eq!(
                 message(search(&runner, &Search::Qualifier(Role::Author))),
                 "Search 'author': response has no results block (unexpected shape)"
-            );
-        }
-
-        #[test]
-        fn count_returns_issue_count() {
-            assert_eq!(
-                count_prs(
-                    &answering(r#"{"data": {"results": {"issueCount": 143}}}"#),
-                    Role::Author
-                ),
-                Ok(143)
-            );
-        }
-
-        #[test]
-        fn count_without_issue_count_raises() {
-            assert_eq!(
-                message(count_prs(
-                    &answering(r#"{"data": {"results": {}}}"#),
-                    Role::ReviewRequested
-                )),
-                "Count 'review-requested': response has no issueCount (unexpected shape)"
             );
         }
     }

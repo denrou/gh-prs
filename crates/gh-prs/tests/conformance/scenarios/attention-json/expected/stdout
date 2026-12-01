@@ -1,0 +1,234 @@
+[
+  {
+    "repo": "acme/widgets",
+    "number": 10,
+    "title": "Ship the parser",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/10",
+    "isDraft": false,
+    "reviewDecision": "APPROVED",
+    "checksState": "SUCCESS",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-10",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "ready"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 11,
+    "title": "Bump the linter",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/11",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "checksState": "FAILURE",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-11",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "ci-failed"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 12,
+    "title": "Rework the cache",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/12",
+    "isDraft": false,
+    "reviewDecision": "",
+    "checksState": "",
+    "mergeable": "CONFLICTING",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-12",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "conflict"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 14,
+    "title": "Rename the module",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/14",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "checksState": "",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-14",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": true,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "unresolved"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 20,
+    "title": "Fix [link=https://evil.example]the[/link] parser",
+    "author": "alice",
+    "url": "https://github.com/acme/widgets/pull/20",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "checksState": "",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-20",
+    "reviewRequestedExplicitly": true,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": true,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "review-requested"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "review"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 21,
+    "title": "Speed up the search",
+    "author": "bob",
+    "url": "https://github.com/acme/widgets/pull/21",
+    "isDraft": false,
+    "reviewDecision": "APPROVED",
+    "checksState": "",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "APPROVED",
+    "myReviewCommit": "old-21",
+    "headRefOid": "head-21",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "reviewed-by"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "new-commits"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 13,
+    "title": "Document the flags",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/13",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "checksState": "",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-13",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "stale"
+    ],
+    "updatedAt": "2001-01-01T00:00:00Z",
+    "createdAt": "2001-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 16,
+    "title": "Explore a new layout",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/16",
+    "isDraft": true,
+    "reviewDecision": "",
+    "checksState": "",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-16",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "stale-draft"
+    ],
+    "updatedAt": "2001-01-01T00:00:00Z",
+    "createdAt": "2001-01-01T00:00:00Z"
+  }
+]

@@ -1,6 +1,6 @@
 {
   "args": [
-    "--count"
+    "--json"
   ],
   "files": {
     "hidden.json": {
