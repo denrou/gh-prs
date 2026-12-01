@@ -1,0 +1,56 @@
+{
+  "args": [
+    "--no-color"
+  ],
+  "files": {
+    "config.json": {
+      "adopt": [
+        {
+          "author": "renovate"
+        }
+      ]
+    }
+  },
+  "gh": {
+    "viewer": "me",
+    "searches": {
+      "reviewed-by": [
+        "BOT_APPROVED"
+      ]
+    },
+    "nodes": {
+      "BOT_APPROVED": {
+        "number": 40,
+        "title": "Update dependency httpx to v1",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "latestReviews": {
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "state": "APPROVED",
+              "commit": {
+                "oid": "head-40"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -33,10 +33,16 @@ const ALL: [Role; 5] = [
 ];
 
 pub fn run(cli: &Cli, runner: &dyn Runner) -> ExitCode {
+    // Read first: the adopt rules decide what a view searches.
+    let config = settings();
     let (qualifiers, title, style): (&[Role], &str, Style) = if cli.created {
         (
             &[Role::Author],
-            "PRs you created",
+            if config.adopt.is_empty() {
+                "PRs you created"
+            } else {
+                "PRs you created or adopted"
+            },
             ui::bold(AnsiColor::Blue),
         )
     } else if cli.review {
@@ -54,7 +60,10 @@ pub fn run(cli: &Cli, runner: &dyn Runner) -> ExitCode {
 
     // A single-qualifier count needs no node data and no de-duplication:
     // a count-only query answers it in a fraction of the time, exactly.
-    if cli.count && qualifiers.len() == 1 {
+    // Adopted PRs join the author search, and only their authors and
+    // repositories tell them apart, so that count takes the full fetch.
+    let adopting = qualifiers.contains(&Role::Author) && !config.adopt.is_empty();
+    if cli.count && qualifiers.len() == 1 && !adopting {
         return match ui::spinning("Fetching pull requests…", |_| {
             count_prs(runner, qualifiers[0])
         }) {
@@ -73,7 +82,6 @@ pub fn run(cli: &Cli, runner: &dyn Runner) -> ExitCode {
     // bad flag is a hard error (explicit input), a bad config only warns.
     // The weekend policy stays the config's: it decides what the flag's 'w'
     // means.
-    let config = settings();
     let mut stale_after = config.stale_after;
     if let Some(text) = &cli.stale_after {
         match parse_duration(text, week_days(config.skip_weekends)) {
@@ -92,7 +100,13 @@ pub fn run(cli: &Cli, runner: &dyn Runner) -> ExitCode {
             skip_weekends: config.skip_weekends,
             tz: TimeZone::system(),
         });
-        fetch_prs(runner, qualifiers, staleness.as_ref(), on_warning)
+        fetch_prs(
+            runner,
+            qualifiers,
+            &config.adopt,
+            staleness.as_ref(),
+            on_warning,
+        )
     };
 
     if let Some(interval) = cli.follow {

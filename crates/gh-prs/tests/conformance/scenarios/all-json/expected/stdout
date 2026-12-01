@@ -22,6 +22,7 @@
       "author",
       "involves"
     ],
+    "adopted": false,
     "attentionReasons": [
       "ready"
     ],
@@ -52,6 +53,7 @@
       "involves",
       "reviewed-by"
     ],
+    "adopted": false,
     "attentionReasons": [
       "new-commits"
     ],

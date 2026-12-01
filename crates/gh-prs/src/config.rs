@@ -10,19 +10,21 @@
 //! {"stale_after": "3d",     // the silence threshold; null disables both nudges
 //!  "skip_weekends": false,  // true: count working days only
 //!  "mute": [{"author": "centreon-renovate", "unless_labels": ["S-Python"],
-//!            "repos": ["centreon/centreon-pulse"]}]}
+//!            "repos": ["centreon/centreon-pulse"]}],
+//!  "adopt": [{"author": "centreon-renovate", "repos": ["acme/widgets"]}]}
 //! ```
 //!
 //! The file is validated by hand rather than through serde: the error
-//! messages name the exact key and rule at fault, and a bad mute rule must
-//! disable the whole list (a partial rule set would hide a different set of
-//! PRs than the one the user wrote down).
+//! messages name the exact key and rule at fault, and a bad rule must
+//! disable the whole file (a partial rule set would hide or show a different
+//! set of PRs than the one the user wrote down).
 
 use std::path::{Path, PathBuf};
 
 use gh_common::duration::{CALENDAR_WEEK_DAYS, Duration, parse_duration};
 use serde_json::{Map, Value};
 
+use crate::adopt::AdoptRule;
 use crate::attention::DEFAULT_STALE_AFTER;
 use crate::mute::MuteRule;
 use crate::store::{read_json, store_path};
@@ -35,6 +37,9 @@ pub const WORKING_WEEK_DAYS: u32 = 5;
 /// ignored: a misspelt `unless_label` would otherwise silently turn an
 /// exempting rule into an unconditional one.
 const MUTE_RULE_KEYS: [&str; 3] = ["author", "unless_labels", "repos"];
+
+/// The keys an adopt rule may carry, both required.
+const ADOPT_RULE_KEYS: [&str; 2] = ["author", "repos"];
 
 /// The config file is unreadable or holds an invalid value.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -50,6 +55,8 @@ pub struct Config {
     pub skip_weekends: bool,
     /// Review requests to hide from the attention view, in file order.
     pub mute: Vec<MuteRule>,
+    /// Other people's PRs to treat as the viewer's own, in file order.
+    pub adopt: Vec<AdoptRule>,
 }
 
 impl Default for Config {
@@ -58,6 +65,7 @@ impl Default for Config {
             stale_after: Some(DEFAULT_STALE_AFTER),
             skip_weekends: false,
             mute: Vec::new(),
+            adopt: Vec::new(),
         }
     }
 }
@@ -98,7 +106,8 @@ pub fn load_config(path: &Path) -> Result<Config, ConfigError> {
     Ok(Config {
         stale_after: parse_stale_after(&data, skip_weekends).map_err(fail)?,
         skip_weekends,
-        mute: parse_mute(&data).map_err(fail)?,
+        mute: parse_rules(&data, "mute", &MUTE_RULE_KEYS, parse_mute_rule).map_err(fail)?,
+        adopt: parse_rules(&data, "adopt", &ADOPT_RULE_KEYS, parse_adopt_rule).map_err(fail)?,
     })
 }
 
@@ -133,53 +142,105 @@ fn parse_stale_after(
         .map_err(|e| format!(": invalid 'stale_after': {e}"))
 }
 
-fn parse_mute(data: &Map<String, Value>) -> Result<Vec<MuteRule>, String> {
-    let Some(rules) = data.get("mute") else {
+/// The rules under `key`, each an object with only `known` keys; absent is
+/// no rules.
+fn parse_rules<T>(
+    data: &Map<String, Value>,
+    key: &str,
+    known: &[&str],
+    parse: fn(&Map<String, Value>) -> Result<T, String>,
+) -> Result<Vec<T>, String> {
+    let Some(rules) = data.get(key) else {
         return Ok(Vec::new());
     };
     let rules = rules
         .as_array()
-        .ok_or_else(|| ": 'mute' must be a list of rules".to_owned())?;
+        .ok_or_else(|| format!(": '{key}' must be a list of rules"))?;
     rules
         .iter()
         .enumerate()
-        .map(|(index, rule)| parse_mute_rule(rule).map_err(|e| format!(": 'mute[{index}]'{e}")))
+        .map(|(index, rule)| {
+            rule_object(rule, known)
+                .and_then(parse)
+                .map_err(|e| format!(": '{key}[{index}]'{e}"))
+        })
         .collect()
 }
 
-fn parse_mute_rule(rule: &Value) -> Result<MuteRule, String> {
+fn rule_object<'a>(rule: &'a Value, known: &[&str]) -> Result<&'a Map<String, Value>, String> {
     let rule = rule
         .as_object()
         .ok_or_else(|| " must be an object like {\"author\": ...}".to_owned())?;
     let mut unknown: Vec<&str> = rule
         .keys()
         .map(String::as_str)
-        .filter(|key| !MUTE_RULE_KEYS.contains(key))
+        .filter(|key| !known.contains(key))
         .collect();
     if !unknown.is_empty() {
         unknown.sort_unstable();
         return Err(format!(" has unknown key(s): {}", unknown.join(", ")));
     }
-    let author = rule
-        .get("author")
+    Ok(rule)
+}
+
+fn rule_author(rule: &Map<String, Value>) -> Result<&str, String> {
+    rule.get("author")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|author| !author.is_empty())
-        .ok_or_else(|| " needs a non-empty 'author' login".to_owned())?;
+        .ok_or_else(|| " needs a non-empty 'author' login".to_owned())
+}
+
+/// Absent is an empty list. A repository without an owner can never equal
+/// a nameWithOwner, so the rule would silently match nothing.
+fn rule_repos(rule: &Map<String, Value>) -> Result<Vec<&str>, String> {
+    name_list(rule.get("repos"))
+        .filter(|repos| repos.iter().all(|repo| repo.contains('/')))
+        .map(|repos| repos.into_iter().map(str::trim).collect())
+        .ok_or_else(|| ": 'repos' must be a list of non-empty 'owner/name' repositories".to_owned())
+}
+
+fn parse_mute_rule(rule: &Map<String, Value>) -> Result<MuteRule, String> {
+    let author = rule_author(rule)?;
     let labels = name_list(rule.get("unless_labels"))
         .ok_or_else(|| ": 'unless_labels' must be a list of non-empty label names".to_owned())?;
-    // A repository without an owner can never equal a nameWithOwner, so the
-    // rule would silently match nothing.
-    let repos = name_list(rule.get("repos"))
-        .filter(|repos| repos.iter().all(|repo| repo.contains('/')))
-        .ok_or_else(|| {
-            ": 'repos' must be a list of non-empty 'owner/name' repositories".to_owned()
-        })?;
-    Ok(MuteRule::new(
-        author,
-        labels,
-        repos.into_iter().map(str::trim),
-    ))
+    Ok(MuteRule::new(author, labels, rule_repos(rule)?))
+}
+
+/// An adopt rule's names go into a search, so they must be names GitHub
+/// could have issued: a space would start another qualifier, and the REST
+/// API's `[bot]` suffix would find the PRs but match none of them.
+fn parse_adopt_rule(rule: &Map<String, Value>) -> Result<AdoptRule, String> {
+    let author = rule_author(rule)?;
+    if !is_login(author) {
+        return Err(": 'author' must be a login as GitHub's GraphQL API reports it (letters, digits, '-' and '_'; a GitHub App without its '[bot]' suffix)".to_owned());
+    }
+    let repos = rule_repos(rule)?;
+    let well_formed = |repo: &&str| {
+        repo.split_once('/')
+            .is_some_and(|(owner, name)| is_login(owner) && is_repo_name(name))
+    };
+    if !repos.iter().all(well_formed) {
+        return Err(": 'repos' must be a list of non-empty 'owner/name' repositories".to_owned());
+    }
+    AdoptRule::new(author, repos).ok_or_else(|| {
+        " needs a non-empty 'repos' list: an adopt rule covers only the repositories you name"
+            .to_owned()
+    })
+}
+
+fn is_login(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+fn is_repo_name(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 /// The strings of a list of non-blank strings; absent is an empty list,
@@ -464,6 +525,118 @@ mod tests {
         assert!(
             mute_error(r#"[{"author": "renovate"}, {"author": ""}]"#)
                 .starts_with("PATH: 'mute[1]'")
+        );
+    }
+
+    fn adopt(body: &str) -> Result<Vec<AdoptRule>, ConfigError> {
+        load(&format!(r#"{{"adopt": {body}}}"#)).map(|config| config.adopt)
+    }
+
+    fn adopt_error(body: &str) -> String {
+        adopt(body).unwrap_err().to_string()
+    }
+
+    fn adopt_rule(author: &str, repos: &[&str]) -> AdoptRule {
+        AdoptRule::new(author, repos.iter().copied()).unwrap()
+    }
+
+    #[test]
+    fn absent_or_empty_adopt_means_no_rules() {
+        assert_eq!(load("{}").unwrap().adopt, []);
+        assert_eq!(adopt("[]").unwrap(), []);
+    }
+
+    #[test]
+    fn adopt_rules_keep_file_order_and_are_stripped() {
+        let body = r#"[{"author": " centreon-renovate ", "repos": ["acme/widgets", " acme/gadgets.js "]}, {"author": "dependabot", "repos": ["acme/widgets"]}]"#;
+        assert_eq!(
+            adopt(body).unwrap(),
+            [
+                adopt_rule("centreon-renovate", &["acme/widgets", "acme/gadgets.js"]),
+                adopt_rule("dependabot", &["acme/widgets"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn adopt_and_mute_coexist() {
+        let config = load(
+            r#"{"mute": [{"author": "bot"}], "adopt": [{"author": "bot", "repos": ["acme/widgets"]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(config.mute, [MuteRule::new("bot", [], [])]);
+        assert_eq!(config.adopt, [adopt_rule("bot", &["acme/widgets"])]);
+    }
+
+    #[test]
+    fn an_adopt_rule_without_repos_raises() {
+        for body in [
+            r#"[{"author": "renovate"}]"#,
+            r#"[{"author": "renovate", "repos": []}]"#,
+        ] {
+            assert_eq!(
+                adopt_error(body),
+                "PATH: 'adopt[0]' needs a non-empty 'repos' list: an adopt rule covers only the repositories you name",
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_adopt_repos_raise() {
+        for repos in [
+            r#""acme/widgets""#,
+            "null",
+            "[1]",
+            r#"[""]"#,
+            r#"["widgets"]"#,
+            r#"["acme/"]"#,
+            r#"["/widgets"]"#,
+            r#"["acme/widgets/extra"]"#,
+            r#"["acme/wid gets"]"#,
+            r#"["acme/widgets label:x"]"#,
+        ] {
+            assert_eq!(
+                adopt_error(&format!(r#"[{{"author": "renovate", "repos": {repos}}}]"#)),
+                "PATH: 'adopt[0]': 'repos' must be a list of non-empty 'owner/name' repositories",
+                "{repos}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_adopt_author_must_be_a_graphql_login() {
+        for author in ["centreon-renovate[bot]", "app/renovate", "two words"] {
+            assert_eq!(
+                adopt_error(&format!(
+                    r#"[{{"author": "{author}", "repos": ["acme/widgets"]}}]"#
+                )),
+                "PATH: 'adopt[0]': 'author' must be a login as GitHub's GraphQL API reports it (letters, digits, '-' and '_'; a GitHub App without its '[bot]' suffix)",
+                "{author}"
+            );
+        }
+        assert_eq!(
+            adopt_error(r#"[{"repos": ["acme/widgets"]}]"#),
+            "PATH: 'adopt[0]' needs a non-empty 'author' login"
+        );
+    }
+
+    #[test]
+    fn an_adopt_rule_takes_no_labels() {
+        let body =
+            r#"[{"author": "renovate", "repos": ["acme/widgets"], "unless_labels": ["S-Python"]}]"#;
+        assert_eq!(
+            adopt_error(body),
+            "PATH: 'adopt[0]' has unknown key(s): unless_labels"
+        );
+    }
+
+    #[test]
+    fn non_list_adopt_raises() {
+        assert_eq!(adopt_error("{}"), "PATH: 'adopt' must be a list of rules");
+        assert_eq!(
+            adopt_error(r#"["renovate"]"#),
+            r#"PATH: 'adopt[0]' must be an object like {"author": ...}"#
         );
     }
 

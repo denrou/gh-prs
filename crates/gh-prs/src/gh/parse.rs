@@ -302,6 +302,7 @@ pub(super) fn to_pull_request(
             Labels::Partial(labels)
         },
         roles: BTreeSet::new(),
+        adopted: false,
         attention: BTreeSet::new(),
     }
 }

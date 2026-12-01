@@ -330,7 +330,12 @@ pub struct PullRequest {
     /// reads as stacked).
     pub stacked: bool,
     pub labels: Labels,
+    /// The searches that returned the PR; empty for one only the adopted
+    /// search found.
     pub roles: BTreeSet<Role>,
+    /// An adopt rule makes this PR, which the viewer did not author, theirs
+    /// to ship (`adopt`).
+    pub adopted: bool,
     pub attention: BTreeSet<Reason>,
 }
 
@@ -344,6 +349,12 @@ impl PullRequest {
     #[must_use]
     pub fn is_authored(&self) -> bool {
         self.roles.contains(&Role::Author)
+    }
+
+    /// Authored, or adopted: the PRs the owner reasons are about.
+    #[must_use]
+    pub fn is_owned(&self) -> bool {
+        self.is_authored() || self.adopted
     }
 
     #[must_use]
@@ -385,6 +396,7 @@ pub(crate) mod testing {
             stacked: false,
             labels: Labels::Partial(Vec::new()),
             roles: BTreeSet::new(),
+            adopted: false,
             attention: BTreeSet::new(),
         }
     }

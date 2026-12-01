@@ -128,8 +128,10 @@ pub fn attention(prs: &[PullRequest], screen: usize) {
         if group.is_empty() {
             continue;
         }
-        // Sections listing other people's PRs show the author.
-        let show_author = matches!(reason, Reason::Review | Reason::NewCommits);
+        // Sections listing other people's PRs show the author, and so do
+        // the owner sections once an adopted PR is in them.
+        let show_author = matches!(reason, Reason::Review | Reason::NewCommits)
+            || group.iter().any(|pr| pr.adopted);
         let rows: Vec<Vec<Cell>> = group
             .iter()
             .map(|pr| {
@@ -202,6 +204,9 @@ struct JsonPr<'a> {
     stacked: bool,
     labels: Vec<&'a str>,
     roles: Vec<&'static str>,
+    /// An adopt rule made it the viewer's; `roles` is empty when only the
+    /// adopted search found it.
+    adopted: bool,
     attention_reasons: Vec<&'static str>,
     updated_at: &'a str,
     created_at: &'a str,
@@ -246,6 +251,7 @@ pub fn json(prs: &[PullRequest]) -> String {
                 stacked: pr.stacked,
                 labels: labels.iter().map(String::as_str).collect(),
                 roles: pr.roles.iter().map(|role| role.as_str()).collect(),
+                adopted: pr.adopted,
                 attention_reasons: pr.attention.iter().map(|reason| reason.as_str()).collect(),
                 updated_at: &pr.updated_at,
                 created_at: &pr.created_at,

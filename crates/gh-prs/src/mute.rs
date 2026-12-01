@@ -9,8 +9,9 @@
 //! must the repository when the rule names any (`repos` scopes a rule *in*,
 //! so a misspelt repository makes the rule match nothing and the PRs show),
 //! and an exempting label can be ruled out only when the PR's label list is
-//! known to be complete. A PR the viewer authored is never muted: authored
-//! reasons are the actionable ones.
+//! known to be complete. A PR the viewer authored or adopted is never muted:
+//! the owner reasons are the actionable ones, and an adopt rule names a PR
+//! as the viewer's on purpose, so it wins over a mute rule that also matches.
 
 use std::collections::BTreeSet;
 
@@ -66,7 +67,7 @@ pub fn is_muted(pr: &PullRequest, rules: &[MuteRule]) -> bool {
     let Some(author) = pr.author.as_deref().filter(|a| !a.is_empty()) else {
         return false;
     };
-    if pr.is_authored() {
+    if pr.is_owned() {
         return false;
     }
     let (author, repo) = (author.to_lowercase(), pr.repo.to_lowercase());
@@ -231,6 +232,15 @@ mod tests {
             ..by("me")
         };
         assert!(!is_muted(&pr, &[MuteRule::new("me", [], [])]));
+    }
+
+    #[test]
+    fn adopted_pr_is_never_muted() {
+        let pr = PullRequest {
+            adopted: true,
+            ..bump()
+        };
+        assert!(!is_muted(&pr, &[renovate()]));
     }
 
     #[test]

@@ -1,0 +1,26 @@
+{
+  "exit_code": 0,
+  "files": {
+    "config.json": {
+      "adopt": [
+        {
+          "author": "renovate",
+          "repos": [
+            "acme/widgets"
+          ]
+        }
+      ]
+    },
+    "hidden.json": null,
+    "snooze.json": {
+      "https://github.com/acme/widgets/pull/40": {
+        "oid": "head-40",
+        "reasons": [
+          "ready"
+        ],
+        "until": null
+      }
+    }
+  },
+  "writes": []
+}

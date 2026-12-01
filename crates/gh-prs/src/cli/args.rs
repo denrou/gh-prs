@@ -18,7 +18,7 @@ const REF_HELP: &str =
     group(ArgGroup::new("view").multiple(false)),
 )]
 pub struct Cli {
-    /// PRs you created
+    /// PRs you created or adopted
     #[arg(short = 'c', long = "created", visible_alias = "me", group = "view")]
     pub created: bool,
 

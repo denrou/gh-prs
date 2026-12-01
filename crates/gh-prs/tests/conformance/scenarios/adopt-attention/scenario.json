@@ -1,0 +1,242 @@
+{
+  "args": [
+    "--no-color"
+  ],
+  "files": {
+    "config.json": {
+      "mute": [
+        {
+          "author": "renovate",
+          "repos": [
+            "acme/widgets"
+          ]
+        }
+      ],
+      "adopt": [
+        {
+          "author": "renovate",
+          "repos": [
+            "acme/widgets",
+            "acme/gadgets"
+          ]
+        }
+      ]
+    }
+  },
+  "gh": {
+    "viewer": "me",
+    "searches": {
+      "author": [
+        "A_MINE"
+      ],
+      "review-requested": [
+        "BOT_REVIEW_RED",
+        "BOT_CONFLICT",
+        "BOT_ELSEWHERE"
+      ],
+      "reviewed-by": [
+        "BOT_APPROVED"
+      ],
+      "author:renovate author:app/renovate repo:acme/widgets": [
+        "BOT_APPROVED",
+        "BOT_REVIEW_RED",
+        "BOT_RED",
+        "BOT_QUIET",
+        "BOT_QUIET_DRAFT"
+      ],
+      "author:renovate author:app/renovate repo:acme/gadgets": [
+        "BOT_CONFLICT",
+        "BOT_THREAD"
+      ]
+    },
+    "nodes": {
+      "A_MINE": {
+        "number": 10,
+        "title": "Ship the parser",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "BOT_APPROVED": {
+        "number": 40,
+        "title": "Update dependency httpx to v1",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "latestReviews": {
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "state": "APPROVED",
+              "commit": {
+                "oid": "head-40"
+              }
+            }
+          ]
+        }
+      },
+      "BOT_REVIEW_RED": {
+        "number": 41,
+        "title": "Update dependency pydantic to v3",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "FAILURE"
+                }
+              }
+            }
+          ]
+        },
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "me"
+              }
+            }
+          ]
+        }
+      },
+      "BOT_RED": {
+        "number": 42,
+        "title": "Update dependency numpy to v3",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "FAILURE"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "BOT_CONFLICT": {
+        "number": 43,
+        "title": "Update dependency ruff to v1",
+        "author": {
+          "login": "renovate"
+        },
+        "repository": {
+          "nameWithOwner": "acme/gadgets"
+        },
+        "mergeable": "CONFLICTING",
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "me"
+              }
+            }
+          ]
+        }
+      },
+      "BOT_THREAD": {
+        "number": 44,
+        "title": "Update dependency mypy to v2",
+        "author": {
+          "login": "renovate"
+        },
+        "repository": {
+          "nameWithOwner": "acme/gadgets"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviewThreads": {
+          "nodes": [
+            {
+              "isResolved": false,
+              "comments": {
+                "nodes": [
+                  {
+                    "author": {
+                      "login": "alice"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "BOT_QUIET": {
+        "number": 45,
+        "title": "Update dependency black to v25",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "updatedAt": "2001-01-01T00:00:00Z"
+      },
+      "BOT_QUIET_DRAFT": {
+        "number": 46,
+        "title": "Update dependency pytest to v9",
+        "author": {
+          "login": "renovate"
+        },
+        "isDraft": true,
+        "updatedAt": "2001-01-01T00:00:00Z"
+      },
+      "BOT_ELSEWHERE": {
+        "number": 47,
+        "title": "Update dependency flask to v4",
+        "author": {
+          "login": "renovate"
+        },
+        "repository": {
+          "nameWithOwner": "acme/tools"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "me"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
