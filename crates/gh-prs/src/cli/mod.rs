@@ -42,13 +42,12 @@ pub fn run(args: impl IntoIterator<Item = OsString>, runner: &dyn Runner) -> Exi
     if cli.created
         || cli.review
         || cli.all
-        || cli.count
         || cli.json
         || cli.stale_after.is_some()
         || cli.follow.is_some()
     {
         ui::error(&format!(
-            "-c/-r/-a, --count, --json, --stale-after and --follow do not apply to 'gh prs {}'",
+            "-c/-r/-a, --json, --stale-after and --follow do not apply to 'gh prs {}'",
             command.name()
         ));
         return ExitCode::from(USAGE);

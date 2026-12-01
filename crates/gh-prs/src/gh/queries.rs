@@ -76,14 +76,6 @@ query($q: String!, $limit: Int!) {
 }
 ";
 
-/// Count only: an order of magnitude faster than a hydrated search, and
-/// exact beyond the node cap.
-pub const COUNT_QUERY: &str = "
-query($q: String!) {
-  results: search(query: $q, type: ISSUE, first: 1) { issueCount }
-}
-";
-
 /// The ids found by the searches, hydrated in batches.
 pub fn hydrate_query() -> String {
     format!(

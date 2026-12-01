@@ -16,7 +16,7 @@
 //!
 //! The store is `{url: {"oid", "until", "reasons"?}}` at
 //! `$XDG_CONFIG_HOME/gh-prs/snooze.json`. Only the attention view (its table
-//! and `--count`) consults it.
+//! and `--json`) consults it.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

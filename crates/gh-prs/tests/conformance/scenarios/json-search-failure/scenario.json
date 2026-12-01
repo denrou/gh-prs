@@ -1,0 +1,42 @@
+{
+  "args": [
+    "--json"
+  ],
+  "gh": {
+    "viewer": "me",
+    "searches": {
+      "author": [
+        "A_READY"
+      ],
+      "review-requested": [],
+      "reviewed-by": []
+    },
+    "nodes": {
+      "A_READY": {
+        "number": 10,
+        "title": "Ship the parser",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "search:reviewed-by": {
+        "exit": 1,
+        "stderr": "HTTP 502: Bad Gateway\n"
+      }
+    }
+  }
+}
