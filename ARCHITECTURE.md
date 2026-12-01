@@ -777,9 +777,10 @@ evidence on every axis and the CLI runs in two phases:
    a bad one, and the blocker exists only to keep a batch from stopping
    halfway. `--auto`
    hands checks, a pending review requirement and the merge state to
-   GitHub's auto-merge (it waits for them, for good if a required status
-   never comes, while the PR stays under **blocked**) but keeps blocking on
-   `CHANGES_REQUESTED` — a human objected — and on an unrecognised
+   GitHub's auto-merge (it waits for them: for good if a required status
+   never comes, and until someone updates a branch behind its base, which
+   auto-merge does not do; the PR stays under **blocked** meanwhile) but
+   keeps blocking on `CHANGES_REQUESTED` — a human objected — and on an unrecognised
    decision. `--admin` mirrors GitHub's administrator bypass: checks, the
    review decision and the merge state are not preflighted; the
    unconditional blockers still are (GitHub refuses drafts and conflicts

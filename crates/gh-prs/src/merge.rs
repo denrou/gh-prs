@@ -135,14 +135,15 @@ fn merge_state_blocker(pr: &PullRequest, blockers: &mut Vec<String>) {
         );
     match pr.merge_state {
         Reported::Known(MergeStateStatus::Behind) => blockers.push(
-            "is behind its base branch, which the branch rules require it to be up to date with"
+            "is behind its base branch, which the branch rules require it to be up to date with \
+             (gh pr update-branch brings it up)"
                 .to_owned(),
         ),
         Reported::Known(MergeStateStatus::Blocked)
             if blockers.is_empty() && !approval_may_unblock =>
         {
             blockers.push(
-                "is blocked by the branch rules (a required status may never have been set)"
+                "is blocked by the branch rules (a required status or review may be missing)"
                     .to_owned(),
             );
         }
@@ -187,7 +188,8 @@ mod tests {
     }
 
     const BLOCKED: &str =
-        "is blocked by the branch rules (a required status may never have been set)";
+        "is blocked by the branch rules (a required status or review may be missing)";
+    const BEHIND: &str = "is behind its base branch, which the branch rules require it to be up to date with (gh pr update-branch brings it up)";
 
     #[test]
     fn blocked_by_the_branch_rules_blocks_a_merge_now() {
@@ -256,21 +258,23 @@ mod tests {
         };
         assert_eq!(
             merge_blockers(&behind_and_failing, MergeMode::Now),
-            [
-                "has failing checks",
-                "is behind its base branch, which the branch rules require it to be up to date with"
-            ]
+            ["has failing checks", BEHIND]
         );
     }
 
     #[test]
     fn behind_blocks_a_merge_now() {
         let pr = in_state(MergeStateStatus::Behind, clean());
-        assert_eq!(
-            merge_blockers(&pr, MergeMode::Now),
-            ["is behind its base branch, which the branch rules require it to be up to date with"]
-        );
+        assert_eq!(merge_blockers(&pr, MergeMode::Now), [BEHIND]);
+        assert!(merge_blockers(&pr, MergeMode::Auto).is_empty());
         assert!(merge_blockers(&pr, MergeMode::Admin).is_empty());
+        // My approval cannot bring the branch up to date.
+        let awaiting_me = in_state(
+            MergeStateStatus::Behind,
+            decision(ReviewDecision::ReviewRequired),
+        );
+        assert!(should_approve(&awaiting_me));
+        assert_eq!(merge_blockers(&awaiting_me, MergeMode::Now), [BEHIND]);
     }
 
     #[test]

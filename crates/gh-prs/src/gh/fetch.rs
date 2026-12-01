@@ -903,6 +903,7 @@ mod tests {
         fn fragment_requests_every_field_the_parser_reads() {
             for field in [
                 "headRefOid",
+                "mergeStateStatus",
                 "reviewRequests",
                 "latestReviews",
                 "latestOpinionatedReviews",
