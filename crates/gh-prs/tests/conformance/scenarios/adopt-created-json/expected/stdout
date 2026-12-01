@@ -1,0 +1,112 @@
+[
+  {
+    "repo": "acme/widgets",
+    "number": 10,
+    "title": "Ship the parser",
+    "author": "me",
+    "url": "https://github.com/acme/widgets/pull/10",
+    "isDraft": false,
+    "reviewDecision": "APPROVED",
+    "checksState": "SUCCESS",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-10",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [
+      "author"
+    ],
+    "adopted": false,
+    "attentionReasons": [
+      "ready"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/gadgets",
+    "number": 44,
+    "title": "Update dependency mypy to v2",
+    "author": "renovate",
+    "url": "https://github.com/acme/gadgets/pull/44",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "checksState": "",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-44",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": true,
+    "stacked": false,
+    "labels": [],
+    "roles": [],
+    "adopted": true,
+    "attentionReasons": [
+      "unresolved"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 40,
+    "title": "Update dependency httpx to v1",
+    "author": "renovate",
+    "url": "https://github.com/acme/widgets/pull/40",
+    "isDraft": false,
+    "reviewDecision": "APPROVED",
+    "checksState": "SUCCESS",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "APPROVED",
+    "myReviewCommit": "head-40",
+    "headRefOid": "head-40",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [],
+    "adopted": true,
+    "attentionReasons": [
+      "ready"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  },
+  {
+    "repo": "acme/widgets",
+    "number": 42,
+    "title": "Update dependency numpy to v3",
+    "author": "renovate",
+    "url": "https://github.com/acme/widgets/pull/42",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "checksState": "FAILURE",
+    "mergeable": "MERGEABLE",
+    "myReviewState": "",
+    "myReviewCommit": "",
+    "headRefOid": "head-42",
+    "reviewRequestedExplicitly": false,
+    "changesRequestedCommits": [],
+    "hasPendingReviewRequest": false,
+    "unresolvedFeedback": false,
+    "stacked": false,
+    "labels": [],
+    "roles": [],
+    "adopted": true,
+    "attentionReasons": [
+      "ci-failed"
+    ],
+    "updatedAt": "2099-01-01T00:00:00Z",
+    "createdAt": "2099-01-01T00:00:00Z"
+  }
+]

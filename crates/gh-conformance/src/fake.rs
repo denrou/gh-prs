@@ -17,7 +17,9 @@
 //!
 //! - `searches` lists the ids each qualifier's search returns (none when
 //!   absent), served a page at a time when the query pages; `issueCounts`
-//!   overrides the match count, for truncation and `--count`.
+//!   overrides the match count, for truncation and `--count`. A search
+//!   without a `:@me` term is keyed by its own terms instead, the `is:`,
+//!   `archived:` and `sort:` ones left out (`"author:bot repo:o/r"`).
 //! - `responses` replaces the answer to one operation, for failures and
 //!   malformed output. Each is `{"exit", "stdout", "stderr"}`, all
 //!   optional; a non-string `stdout` is serialized as JSON.
@@ -183,16 +185,31 @@ impl<'a> Fields<'a> {
             .collect()
     }
 
-    /// The answer to a search (`q` with a `<qualifier>:@me` term), or `None`
-    /// when this isn't one: ids with `limit` (`search:<qualifier>`, from the
-    /// `after` cursor on), the count alone without (`count:<qualifier>`).
+    /// The answer to a search (`q`), or `None` when this isn't one: ids with
+    /// `limit` (`search:<qualifier>`, from the `after` cursor on), the count
+    /// alone without (`count:<qualifier>`). A search on the viewer is keyed
+    /// by its `<qualifier>:@me` term, without the `:@me`; any other by its
+    /// own terms, the `is:`, `archived:` and `sort:` ones left out.
     #[must_use]
     pub fn search(&self, gh: &Value) -> Option<(String, Reply)> {
-        let qualifier = self
-            .get("q")?
+        let q = self.get("q")?;
+        let qualifier = q
             .split_whitespace()
             .find_map(|token| token.strip_suffix(":@me"))
-            .unwrap();
+            .map_or_else(
+                || {
+                    q.split_whitespace()
+                        .filter(|token| {
+                            !["is:", "archived:", "sort:"]
+                                .iter()
+                                .any(|prefix| token.starts_with(prefix))
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                },
+                str::to_owned,
+            );
+        let qualifier = qualifier.as_str();
         let ids: Vec<Value> = gh["searches"][qualifier]
             .as_array()
             .cloned()

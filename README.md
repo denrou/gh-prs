@@ -61,6 +61,13 @@ By default it shows only the PRs that need your attention:
   gone quiet is probably forgotten: finish it, mark it ready, or close it.
   Shares the **Waiting on review** threshold and off switch.
 
+PRs an [`adopt` rule](#configuration) hands you, say a bot's dependency
+bumps in a repository you maintain, count as yours in **Ready to ship**,
+**CI failed**, **Conflicts to resolve** and **Unresolved comments**, once no
+review of yours is pending on them: while one is, they stay under **Needs
+your review** or **New commits since your review**. They never get the two
+nudges, since the only person to nudge would be you.
+
 ## Prerequisites
 
 - [GitHub CLI](https://cli.github.com/) (`gh`) installed and authenticated (`gh auth login`)
@@ -112,7 +119,7 @@ gh prs
 
 ```bash
 gh prs              # PRs that need your attention (default)
-gh prs -c/--created # every open PR you created (alias: --me)
+gh prs -c/--created # every open PR you created or adopted (alias: --me)
 gh prs -r/--review  # every PR awaiting your review
 gh prs -a/--all     # every PR you are involved with
 gh prs --json       # raw JSON (for scripting)
@@ -144,7 +151,9 @@ gh prs --stale-after 5d  # flag your PRs (review-waiting or draft) quiet this lo
 
 `--count` exits non-zero when fetching fails, so status-bar scripts can tell
 "no PRs" apart from "the lookup broke". With `-c` or `-r` it uses a fast
-count-only query (well under a second) — ideal for frequent polling.
+count-only query (well under a second) — ideal for frequent polling. With
+`adopt` rules, `-c --count` takes the full lookup instead (a few seconds):
+only each PR's author and repository tell an adopted one apart.
 
 `--follow` redraws the view in place, in the terminal's alternate screen, like
 `watch`. The interval runs from the end of one refresh to the start of the
@@ -251,8 +260,9 @@ else.
 
 Settings live in `~/.config/gh-prs/config.json` (honors `$XDG_CONFIG_HOME`),
 separate from the snooze store. It's optional — every setting has a default.
-Two keys tune the **Waiting on review** and **Drafts gone quiet** nudges, and
-a third silences review requests you never intend to answer:
+Two keys tune the **Waiting on review** and **Drafts gone quiet** nudges, a
+third silences review requests you never intend to answer, and a fourth
+hands you PRs you didn't write:
 
 ```json
 {
@@ -264,7 +274,8 @@ a third silences review requests you never intend to answer:
       "unless_labels": ["S-Python"],
       "repos": ["centreon/centreon-pulse"]
     }
-  ]
+  ],
+  "adopt": [{ "author": "renovate", "repos": ["acme/widgets", "acme/gadgets"] }]
 }
 ```
 
@@ -301,10 +312,27 @@ reports it — a GitHub App is its slug without the `[bot]` suffix; `gh prs -r
 --json` prints the `author`, `labels` and `repo` the tool sees. Your own PRs
 are never muted, whatever the rules say.
 
+`adopt` is the converse: a list of rules, each naming a PR `author` and the
+`repos` (`owner/name`) where that author's PRs are yours to ship. The example
+reads "Renovate's PRs in widgets and gadgets are mine": once you approve
+one, your review is no longer requested, and without the rule it would drop
+out of sight until someone else merged it. An adopted PR is treated as one
+you created (see the sections above): it shows in `-c` (and `-a` and the
+default view), where it is searched for alongside your own, and `--json`
+marks it `"adopted": true` (its `roles` are empty when only that search
+found it). `repos` is required: a rule without it would adopt the author's
+PRs everywhere, so it is rejected, and a misspelt repository adopts nothing.
+The author is matched as for `mute` (the API's login, a GitHub App without
+`[bot]`, case-insensitively), and the search finds it whether it is a user
+or an App. When a mute rule and an adopt rule match the same PR, adopt wins:
+it shows. `gh prs merge` treats an adopted PR as anyone else's, approving it
+first if you haven't.
+
 An unreadable or invalid config only warns and falls back to the defaults
-(3-day calendar threshold, no mute rules), so a typo never breaks the tool —
-and a broken `mute` list hides nothing rather than guessing which rules you
-meant.
+(3-day calendar threshold, no mute or adopt rules), so a typo never breaks
+the tool — and a broken `mute` list hides nothing rather than guessing which
+rules you meant (a broken `adopt` list adopts nothing, but the warning says
+which rule is at fault).
 
 ## gh issues
 

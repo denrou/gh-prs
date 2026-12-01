@@ -169,7 +169,13 @@ fn attention_reasons_by_url(
         tz: TimeZone::system(),
     });
     let fetched = ui::spinning("Reading attention state…", |warn| {
-        fetch_prs(runner, &ATTENTION, staleness.as_ref(), &mut |w| warn(w))
+        fetch_prs(
+            runner,
+            &ATTENTION,
+            &config.adopt,
+            staleness.as_ref(),
+            &mut |w| warn(w),
+        )
     });
     match fetched {
         Ok(prs) => Ok(prs

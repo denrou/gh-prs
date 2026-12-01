@@ -2,6 +2,7 @@
 //!
 //! The binary in `main.rs` stays a thin shell over this library.
 
+pub mod adopt;
 pub mod attention;
 pub mod cli;
 pub mod config;

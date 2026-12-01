@@ -1,0 +1,15 @@
+{
+  "exit_code": 0,
+  "files": {
+    "config.json": {
+      "adopt": [
+        {
+          "author": "renovate"
+        }
+      ]
+    },
+    "hidden.json": null,
+    "snooze.json": null
+  },
+  "writes": []
+}

@@ -1,0 +1,1 @@
+Warning: ignoring config: $TMP/config/gh-prs/config.json: 'adopt[0]' needs a non-empty 'repos' list: an adopt rule covers only the repositories you name

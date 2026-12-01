@@ -66,8 +66,9 @@ impl Staleness {
 
 /// The reasons `pr` needs the viewer's attention.
 ///
-/// Drafts are deliberately parked WIP: only `conflict` and the `stale-draft`
-/// nudge can fire on them, both for the author.
+/// The owner reasons fire on PRs the viewer authored or adopted, the stale
+/// nudges on authored ones only. Drafts are deliberately parked WIP: only
+/// `conflict` and the `stale-draft` nudge can fire on them, for the owner.
 #[must_use]
 pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTreeSet<Reason> {
     let conflicting = matches!(pr.mergeable, Reported::Known(Mergeable::Conflicting));
@@ -82,10 +83,10 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
 
     if pr.is_draft {
         // Conflict takes precedence over the nudge, mirroring 'stale'.
-        if pr.is_authored() {
+        if pr.is_owned() {
             if conflicting {
                 reasons.insert(Reason::Conflict);
-            } else if stale() {
+            } else if pr.is_authored() && stale() {
                 reasons.insert(Reason::StaleDraft);
             }
         }
@@ -161,8 +162,10 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
         reasons.insert(Reason::NewCommits);
     }
 
-    // --- PRs I authored that need my action ---
-    if pr.is_authored() {
+    // --- PRs I own that need my action ---
+    // An adopted PR is a review I owe before it is mine to ship: while the
+    // reviewer side has a reason, it stays in that section alone.
+    if pr.is_authored() || (pr.adopted && reasons.is_empty()) {
         // Conflicts and failing CI are independent; a PR can need both.
         if conflicting {
             reasons.insert(Reason::Conflict);
@@ -192,8 +195,9 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
             reasons.insert(Reason::Unresolved);
         }
         // The soft nudge comes last: nothing above is mine to act on, yet
-        // the PR has waited on reviewers past the threshold.
-        if reasons.is_empty() && awaiting_review(pr) && stale() {
+        // the PR has waited on reviewers past the threshold. Not on an
+        // adopted PR: the only reviewer left to nudge is me.
+        if pr.is_authored() && reasons.is_empty() && awaiting_review(pr) && stale() {
             reasons.insert(Reason::Stale);
         }
     }
@@ -1166,6 +1170,118 @@ mod tests {
                 ..draft()
             };
             assert_eq!(timed(&pr), reasons(&[]));
+        }
+    }
+
+    mod adopted_reasons {
+        use super::*;
+
+        /// A bot's PR an adopt rule hands the viewer: no search role but
+        /// the adopted one, quiet for weeks, nothing known yet.
+        fn adopted() -> PullRequest {
+            PullRequest {
+                author: Some("renovate".to_owned()),
+                adopted: true,
+                last_activity: at("2026-07-01T12:00:00Z"),
+                ..pr()
+            }
+        }
+
+        fn approved_green() -> PullRequest {
+            PullRequest {
+                review_decision: known(ReviewDecision::Approved),
+                checks: Checks::Success,
+                mergeable: known(Mergeable::Mergeable),
+                ..adopted()
+            }
+        }
+
+        #[test]
+        fn approved_green_is_ready() {
+            assert_eq!(timed(&approved_green()), reasons(&[Ready]));
+        }
+
+        #[test]
+        fn the_same_pr_unadopted_needs_nothing() {
+            let pr = PullRequest {
+                adopted: false,
+                ..approved_green()
+            };
+            assert_eq!(timed(&pr), reasons(&[]));
+        }
+
+        #[test]
+        fn failing_ci_conflicts_and_open_threads_flag_as_for_my_own() {
+            let pr = PullRequest {
+                checks: Checks::Failure,
+                mergeable: known(Mergeable::Conflicting),
+                unresolved_feedback: true,
+                ..adopted()
+            };
+            assert_eq!(timed(&pr), reasons(&[CiFailed, Conflict, Unresolved]));
+        }
+
+        #[test]
+        fn a_review_i_owe_comes_first() {
+            let pr = PullRequest {
+                roles: roles(&[ReviewRequested]),
+                review_decision: known(ReviewDecision::ReviewRequired),
+                checks: Checks::Failure,
+                unresolved_feedback: true,
+                ..adopted()
+            };
+            assert_eq!(timed(&pr), reasons(&[Review]));
+        }
+
+        #[test]
+        fn a_conflict_hides_the_review_so_it_shows_as_mine() {
+            let pr = PullRequest {
+                roles: roles(&[ReviewRequested]),
+                review_decision: known(ReviewDecision::ReviewRequired),
+                mergeable: known(Mergeable::Conflicting),
+                ..adopted()
+            };
+            assert_eq!(timed(&pr), reasons(&[Conflict]));
+        }
+
+        #[test]
+        fn new_commits_since_my_approval_come_before_shipping() {
+            let pr = PullRequest {
+                roles: roles(&[ReviewedBy]),
+                my_review: my_review(ReviewState::Approved, "old"),
+                head: oid("new"),
+                ..approved_green()
+            };
+            assert_eq!(timed(&pr), reasons(&[NewCommits]));
+            let reapproved = PullRequest {
+                my_review: my_review(ReviewState::Approved, "new"),
+                ..pr
+            };
+            assert_eq!(timed(&reapproved), reasons(&[Ready]));
+        }
+
+        #[test]
+        fn never_nudged_as_stale() {
+            // Quiet for weeks and awaiting review: on my own PR, 'stale'.
+            let pr = PullRequest {
+                review_decision: known(ReviewDecision::ReviewRequired),
+                ..adopted()
+            };
+            assert_eq!(timed(&pr), reasons(&[]));
+        }
+
+        #[test]
+        fn drafts_flag_conflicts_but_are_never_nudged() {
+            let draft = PullRequest {
+                is_draft: true,
+                ..adopted()
+            };
+            assert_eq!(timed(&draft), reasons(&[]));
+            let conflicting = PullRequest {
+                mergeable: known(Mergeable::Conflicting),
+                ..draft
+            };
+            assert_eq!(timed(&conflicting), reasons(&[Conflict]));
         }
     }
 

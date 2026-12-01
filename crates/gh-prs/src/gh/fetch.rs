@@ -7,13 +7,14 @@
 //! 2-5s. One failure anywhere fails the whole fetch: a partial result would
 //! silently hide PRs.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::Value;
 
 use super::parse::{RawPr, Unrecognised, to_pull_request};
 use super::queries::{COUNT_QUERY, SEARCH_QUERY, hydrate_query, pr_query};
 use super::{GhError, Runner, SearchResult, Task, flags, gather, graphql, nodes_by_id, search_ids};
+use crate::adopt::{AdoptRule, is_adopted};
 use crate::attention::{Staleness, attention_reasons};
 use crate::merge::MergeMode;
 use crate::pr::{Oid, PrState, PullRequest, Reason, Reported, Role};
@@ -30,11 +31,40 @@ pub(super) const LABEL_PAGE_LIMIT: usize = 20;
 /// the slowdown it applies to concurrent requests.
 const HYDRATE_BATCH: usize = 15;
 
+const OPEN_PRS: &str = "is:pr is:open archived:false sort:updated-desc";
+
 fn search_string(qualifier: Role) -> String {
-    format!(
-        "is:pr is:open archived:false sort:updated-desc {}:@me",
-        qualifier.as_str()
-    )
+    format!("{OPEN_PRS} {}:@me", qualifier.as_str())
+}
+
+/// One search behind a view.
+enum Search<'a> {
+    /// The viewer's PRs through one qualifier (`author:@me`, ...).
+    Qualifier(Role),
+    /// One adopted author's PRs in one repository: one search per
+    /// repository keeps each well under GitHub's 256-character limit,
+    /// whatever the rule lists.
+    Adopted { author: &'a str, repo: &'a str },
+}
+
+impl Search<'_> {
+    fn label(&self) -> String {
+        match self {
+            Self::Qualifier(role) => role.as_str().to_owned(),
+            Self::Adopted { author, repo } => format!("adopted {author} in {repo}"),
+        }
+    }
+
+    /// `author:` alone finds a user's PRs and `author:app/` a GitHub App's,
+    /// and the rule's GraphQL login can be either; GitHub ORs the two.
+    fn query(&self) -> String {
+        match self {
+            Self::Qualifier(role) => search_string(*role),
+            Self::Adopted { author, repo } => {
+                format!("{OPEN_PRS} author:{author} author:app/{author} repo:{repo}")
+            }
+        }
+    }
 }
 
 /// The exact number of open PRs matching one qualifier's search, without
@@ -65,12 +95,12 @@ pub fn count_prs(runner: &dyn Runner, qualifier: Role) -> Result<u64, GhError> {
     }
 }
 
-fn search(runner: &dyn Runner, qualifier: Role) -> Result<SearchResult, GhError> {
+fn search(runner: &dyn Runner, search: &Search<'_>) -> Result<SearchResult, GhError> {
     search_ids(
         runner,
-        &format!("Search '{}'", qualifier.as_str()),
+        &format!("Search '{}'", search.label()),
         SEARCH_QUERY,
-        &search_string(qualifier),
+        &search.query(),
         SEARCH_LIMIT,
         None,
     )
@@ -95,24 +125,36 @@ fn hydrate(
 /// Open PRs the viewer is involved with through `qualifiers`, enriched and
 /// with their attention reasons, most recently updated first.
 ///
-/// `staleness` is the clock for the stale nudges (none disables them).
-/// `on_warning` hears about degraded coverage instead of silence: a search
-/// beyond the node cap, a `reviewed-by` PR whose review the 50-node cap hid,
-/// an authored PR whose threads page came back full without flagging
-/// `unresolved`, and enum values GitHub sent that this version doesn't know.
+/// `adopt` marks the PRs it matches as the viewer's, in every view; when
+/// `qualifiers` include `author`, their PRs are searched for too, as the
+/// PRs the viewer owns. `staleness` is the clock for the stale nudges (none
+/// disables them). `on_warning` hears about degraded coverage instead of
+/// silence: a search beyond the node cap, a `reviewed-by` PR whose review
+/// the 50-node cap hid, an owned PR whose threads page came back full
+/// without flagging `unresolved`, and enum values GitHub sent that this
+/// version doesn't know.
 pub fn fetch_prs(
     runner: &dyn Runner,
     qualifiers: &[Role],
+    adopt: &[AdoptRule],
     staleness: Option<&Staleness>,
     on_warning: &mut dyn FnMut(&str),
 ) -> Result<Vec<PullRequest>, GhError> {
+    let mut plan: Vec<Search<'_>> = qualifiers.iter().copied().map(Search::Qualifier).collect();
+    if qualifiers.contains(&Role::Author) {
+        for rule in adopt {
+            plan.extend(rule.repos().map(|repo| Search::Adopted {
+                author: rule.author(),
+                repo,
+            }));
+        }
+    }
     let searches: Vec<SearchResult> = gather(
-        qualifiers
-            .iter()
-            .map(|&q| {
+        plan.iter()
+            .map(|planned| {
                 (
-                    format!("Search '{}'", q.as_str()),
-                    Box::new(move || search(runner, q)) as Task<'_, _>,
+                    format!("Search '{}'", planned.label()),
+                    Box::new(move || search(runner, planned)) as Task<'_, _>,
                 )
             })
             .collect(),
@@ -131,35 +173,43 @@ pub fn fetch_prs(
             "Could not determine the authenticated user from gh's response".to_owned(),
         ));
     }
-    for (qualifier, result) in qualifiers.iter().zip(&searches) {
+    for (planned, result) in plan.iter().zip(&searches) {
         if result.issue_count > SEARCH_LIMIT {
             on_warning(&format!(
                 "search '{}' matched {} PRs; showing the newest {SEARCH_LIMIT}",
-                qualifier.as_str(),
+                planned.label(),
                 result.issue_count
             ));
         }
     }
 
     // Each PR is hydrated once however many searches matched it, so every
-    // field comes from one snapshot. Only authored PRs pay for threads.
+    // field comes from one snapshot. Only owned PRs pay for threads: the
+    // ones the author search or an adopted search found.
     let mut order: Vec<&str> = Vec::new();
     let mut roles: HashMap<&str, BTreeSet<Role>> = HashMap::new();
-    for (qualifier, result) in qualifiers.iter().zip(&searches) {
+    let mut owned: HashSet<&str> = HashSet::new();
+    for (planned, result) in plan.iter().zip(&searches) {
         for id in &result.ids {
-            roles
-                .entry(id)
-                .or_insert_with(|| {
-                    order.push(id);
-                    BTreeSet::new()
-                })
-                .insert(*qualifier);
+            let found = roles.entry(id).or_insert_with(|| {
+                order.push(id);
+                BTreeSet::new()
+            });
+            match planned {
+                Search::Qualifier(role) => {
+                    found.insert(*role);
+                    if *role == Role::Author {
+                        owned.insert(id);
+                    }
+                }
+                Search::Adopted { .. } => {
+                    owned.insert(id);
+                }
+            }
         }
     }
-    let (authored, others): (Vec<&str>, Vec<&str>) = order
-        .iter()
-        .partition(|id| roles[*id].contains(&Role::Author));
-    let batches: Vec<(Vec<String>, bool)> = [(authored, true), (others, false)]
+    let (owned, others): (Vec<&str>, Vec<&str>) = order.iter().partition(|id| owned.contains(*id));
+    let batches: Vec<(Vec<String>, bool)> = [(owned, true), (others, false)]
         .into_iter()
         .flat_map(|(ids, with_threads)| {
             ids.chunks(HYDRATE_BATCH)
@@ -216,6 +266,13 @@ pub fn fetch_prs(
             continue;
         }
         pr.roles.clone_from(node_roles);
+        pr.adopted = is_adopted(&pr, adopt);
+        // Only an adopted search found it, yet no rule matches it (a
+        // renamed repository): it is nobody's, and nothing would say why it
+        // is listed.
+        if pr.roles.is_empty() && !pr.adopted {
+            continue;
+        }
         match index_by_id.get(&pr.id()) {
             Some(&index) => prs[index] = pr,
             None => {
@@ -250,7 +307,7 @@ pub fn fetch_prs(
         // Flagging on a hidden thread would fabricate the reason on every
         // PR past the cap, so inform instead. A flagged PR shows anyway.
         if !pr.is_draft
-            && pr.is_authored()
+            && pr.is_owned()
             && pr.review_threads_truncated
             && !pr.attention.contains(&Reason::Unresolved)
         {
@@ -632,10 +689,11 @@ mod tests {
                 return ok(json!({"data": {"nodes": nodes}}).to_string());
             }
             let query = args.iter().find_map(|a| a.strip_prefix("q=")).unwrap();
+            // An adopted search is keyed by its own qualifiers.
             let qualifier = query
                 .split_whitespace()
                 .find_map(|t| t.strip_suffix(":@me"))
-                .unwrap();
+                .unwrap_or_else(|| query.strip_prefix(OPEN_PRS).unwrap().trim());
             match &self.searches[qualifier] {
                 Err(error) => failed(error),
                 Ok((viewer, nodes, count)) => {
@@ -648,9 +706,127 @@ mod tests {
     }
 
     fn fetch(gh: &FakeGh, qualifiers: &[Role]) -> Result<(Vec<PullRequest>, Vec<String>), GhError> {
+        fetch_adopting(gh, qualifiers, &[])
+    }
+
+    fn fetch_adopting(
+        gh: &FakeGh,
+        qualifiers: &[Role],
+        adopt: &[AdoptRule],
+    ) -> Result<(Vec<PullRequest>, Vec<String>), GhError> {
         let mut warnings = Vec::new();
-        let prs = fetch_prs(gh, qualifiers, None, &mut |w| warnings.push(w.to_owned()))?;
+        let prs = fetch_prs(gh, qualifiers, adopt, None, &mut |w| {
+            warnings.push(w.to_owned())
+        })?;
         Ok((prs, warnings))
+    }
+
+    mod adopted {
+        use super::*;
+
+        const IN_WIDGETS: &str = "author:renovate author:app/renovate repo:acme/widgets";
+        const IN_GADGETS: &str = "author:renovate author:app/renovate repo:acme/gadgets";
+
+        fn rules() -> [AdoptRule; 1] {
+            [AdoptRule::new("Renovate", ["acme/widgets", "acme/gadgets"]).unwrap()]
+        }
+
+        fn bump(number: u64, repo: &str) -> Value {
+            node(
+                number,
+                json!({
+                    "author": {"login": "renovate"},
+                    "repository": {"nameWithOwner": repo},
+                    "reviewDecision": "APPROVED",
+                }),
+            )
+        }
+
+        #[test]
+        fn searched_beside_the_author_search_one_repository_at_a_time() {
+            let mine = node(1, json!({"author": {"login": "me"}}));
+            let gh = FakeGh::with(&[
+                ("author", Ok(("me", vec![mine.clone()], 1))),
+                (IN_WIDGETS, Ok(("me", vec![bump(2, "acme/widgets")], 1))),
+                (IN_GADGETS, Ok(("me", vec![], 0))),
+            ]);
+            let (prs, _) = fetch_adopting(&gh, &[Role::Author], &rules()).unwrap();
+            let summary: Vec<_> = prs
+                .iter()
+                .map(|pr| {
+                    (
+                        pr.number,
+                        pr.adopted,
+                        pr.roles.clone(),
+                        pr.attention.clone(),
+                    )
+                })
+                .collect();
+            assert_eq!(
+                summary,
+                [
+                    (1, false, BTreeSet::from([Role::Author]), BTreeSet::new()),
+                    (2, true, BTreeSet::new(), BTreeSet::from([Reason::Ready])),
+                ]
+            );
+            // Owned PRs pay for threads, adopted ones included.
+            assert_eq!(gh.lookups(), [(vec![id(&mine), "PR_2".to_owned()], true)]);
+        }
+
+        #[test]
+        fn marked_in_every_view_searched_only_with_author() {
+            // The fake has no adopted search: running one would panic.
+            let gh = FakeGh::with(&[(
+                "review-requested",
+                Ok(("me", vec![bump(2, "acme/widgets")], 1)),
+            )]);
+            let (prs, _) = fetch_adopting(&gh, &[Role::ReviewRequested], &rules()).unwrap();
+            assert!(prs[0].adopted);
+            assert_eq!(gh.lookups(), [(vec!["PR_2".to_owned()], false)]);
+        }
+
+        #[test]
+        fn a_pr_no_rule_matches_is_dropped() {
+            // A renamed repository: the search still finds it under its
+            // old name, the rule no longer matches it.
+            let gh = FakeGh::with(&[
+                ("author", Ok(("me", vec![], 0))),
+                (IN_WIDGETS, Ok(("me", vec![bump(2, "acme/renamed")], 1))),
+                (IN_GADGETS, Ok(("me", vec![], 0))),
+            ]);
+            let (prs, _) = fetch_adopting(&gh, &[Role::Author], &rules()).unwrap();
+            assert_eq!(prs, []);
+        }
+
+        #[test]
+        fn a_truncated_adopted_search_warns() {
+            let gh = FakeGh::with(&[
+                ("author", Ok(("me", vec![], 0))),
+                (IN_WIDGETS, Ok(("me", vec![], 150))),
+                (IN_GADGETS, Ok(("me", vec![], 0))),
+            ]);
+            let (_, warnings) = fetch_adopting(&gh, &[Role::Author], &rules()).unwrap();
+            assert_eq!(
+                warnings,
+                [
+                    "search 'adopted renovate in acme/widgets' matched 150 PRs; showing the newest 100"
+                ]
+            );
+        }
+
+        #[test]
+        fn a_failed_adopted_search_fails_the_fetch() {
+            let gh = FakeGh::with(&[
+                ("author", Ok(("me", vec![], 0))),
+                (IN_WIDGETS, Err("HTTP 502")),
+                (IN_GADGETS, Ok(("me", vec![], 0))),
+            ]);
+            let error = message(fetch_adopting(&gh, &[Role::Author], &rules()));
+            assert!(
+                error.contains("Search 'adopted renovate in acme/widgets'"),
+                "{error}"
+            );
+        }
     }
 
     mod fragment {
@@ -706,7 +882,7 @@ mod tests {
             let runner = answering(
                 r#"{"data": {"viewer": {"login": "me"}, "results": {"issueCount": 3, "nodes": [{"id": "PR_1"}, null, {}, {"id": "PR_2"}]}}}"#,
             );
-            let result = search(&runner, Role::Author).unwrap();
+            let result = search(&runner, &Search::Qualifier(Role::Author)).unwrap();
             assert_eq!(
                 (result.viewer.as_str(), result.ids, result.issue_count),
                 ("me", vec!["PR_1".to_owned(), "PR_2".to_owned()], 3)
@@ -724,7 +900,7 @@ mod tests {
                 r#"{"data": {"viewer": {"login": "me"}, "results": {"nodes": [{"number": 42}]}}}"#,
             );
             assert_eq!(
-                message(search(&runner, Role::Author)),
+                message(search(&runner, &Search::Qualifier(Role::Author))),
                 "Search 'author': result without a node id (unexpected shape)"
             );
         }
@@ -732,7 +908,7 @@ mod tests {
         #[test]
         fn nonzero_exit_raises_with_context() {
             assert_eq!(
-                message(search(&failing("401"), Role::Author)),
+                message(search(&failing("401"), &Search::Qualifier(Role::Author))),
                 "Search 'author' failed: 401"
             );
         }
@@ -741,7 +917,7 @@ mod tests {
         fn missing_results_block_raises() {
             let runner = answering(r#"{"data": {"viewer": {"login": "me"}}}"#);
             assert_eq!(
-                message(search(&runner, Role::Author)),
+                message(search(&runner, &Search::Qualifier(Role::Author))),
                 "Search 'author': response has no results block (unexpected shape)"
             );
         }
@@ -915,7 +1091,7 @@ mod tests {
                 skip_weekends: false,
                 tz: TimeZone::UTC,
             };
-            let prs = fetch_prs(&gh, &[Role::Author], Some(&clock), &mut |_| {}).unwrap();
+            let prs = fetch_prs(&gh, &[Role::Author], &[], Some(&clock), &mut |_| {}).unwrap();
             assert_eq!(prs[0].attention, BTreeSet::from([Reason::Stale]));
         }
 
@@ -951,7 +1127,13 @@ mod tests {
         #[test]
         fn a_crashing_call_is_aggregated_not_raised_raw() {
             let crashing = |_: &[String]| -> Result<Output, GhError> { panic!("shape drift") };
-            let error = message(fetch_prs(&crashing, &[Role::Author], None, &mut |_| {}));
+            let error = message(fetch_prs(
+                &crashing,
+                &[Role::Author],
+                &[],
+                None,
+                &mut |_| {},
+            ));
             assert_eq!(
                 error,
                 "Some PR searches failed; results would be incomplete:\n  Search 'author' crashed: shape drift"

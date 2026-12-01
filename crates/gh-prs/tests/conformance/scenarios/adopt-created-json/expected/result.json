@@ -1,0 +1,19 @@
+{
+  "exit_code": 0,
+  "files": {
+    "config.json": {
+      "adopt": [
+        {
+          "author": "renovate",
+          "repos": [
+            "acme/widgets",
+            "acme/gadgets"
+          ]
+        }
+      ]
+    },
+    "hidden.json": null,
+    "snooze.json": null
+  },
+  "writes": []
+}

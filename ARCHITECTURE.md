@@ -61,6 +61,10 @@ a merge, an unrecognised review state counting as submitted for
 - **`mute.rs`** — Pure mute policy: `MuteRule` plus `is_muted()` /
   `split_muted()`, deciding which fetched PRs a config rule silences for good
   (a bot's bumps for a stack you don't own). No `gh` calls.
+- **`adopt.rs`** — Pure adopt policy: `AdoptRule` (which cannot be built
+  without repositories) plus `is_adopted()`, deciding which fetched PRs a
+  config rule makes the viewer's own (a bot's bumps in a repository they
+  maintain). No `gh` calls; `gh/fetch.rs` turns the rules into searches.
 - **`store.rs`** — `store_path()` for gh-prs's own directory; the I/O is
   `gh_common::store`.
 - **`snooze.rs`** — Local per-PR snooze store (`{PR url: {oid, until,
@@ -72,11 +76,11 @@ reasons}}` JSON at `$XDG_CONFIG_HOME/gh-prs/snooze.json`):
   a PR is not theirs, lifted only by `unhide`. Same shape as `snooze.rs`;
   errors are `HideError`.
 - **`config.rs`** — Human-authored settings (`{stale_after, skip_weekends,
-mute}` JSON at `$XDG_CONFIG_HOME/gh-prs/config.json`), kept separate from
+mute, adopt}` JSON at `$XDG_CONFIG_HOME/gh-prs/config.json`), kept separate from
   the machine-managed snooze store so a hand-edit can't corrupt snooze state.
   Reuses `parse_duration()` and owns `week_days()`, the working-week rule;
-  parses `mute` rules into `MuteRule`; missing file → defaults; errors are
-  `ConfigError`.
+  parses `mute` rules into `MuteRule` and `adopt` rules into `AdoptRule`;
+  missing file → defaults; errors are `ConfigError`.
 - **`cli/`** — Command-line interface: `args.rs` (clap definitions),
   `mod.rs` (dispatch, settings, ref resolution, `prune_closed()`), `view.rs`
   (the attention and list views; mute → hide → snooze), `render.rs` (tables
@@ -185,8 +189,9 @@ test with `now` passed in.
 
 `fetch_prs()` runs in two parallel phases. First, one
 `gh api graphql` search per qualifier (`author`, `review-requested`,
-`reviewed-by`, `assignee`, `involves`) returns node ids only, plus the
-viewer's login and `issueCount`. Then the union of ids — each PR once,
+`reviewed-by`, `assignee`, `involves`), and one per adopted author and
+repository when the qualifiers include `author` (see Adopting), returns node
+ids only, plus the viewer's login and `issueCount`. Then the union of ids — each PR once,
 however many searches matched it — is hydrated by `hydrate()`
 (`nodes(ids:)`) in batches of `HYDRATE_BATCH` (15): review decision,
 mergeability, CI rollup state, `latestReviews`, `latestOpinionatedReviews`,
@@ -201,9 +206,9 @@ submission order, so the stable sort on `updated_at` breaks ties the same
 way on every run. No async runtime: a run is a few dozen requests at most (24 for
 the default view, about 40 for `-a`). `reviewThreads` is gated by an
 `@include($withThreads)` directive and fetched only for PRs the `author`
-search matched, because hydrating each thread's last comment is the one
+search or an adopted search matched, because hydrating each thread's last comment is the one
 measurably expensive fragment field (~+1s on `involves`, ~+3% on `author`;
-`isResolved` alone costs nothing) and only the authored-only **unresolved**
+`isResolved` alone costs nothing) and only the owner-only **unresolved**
 reason reads it. `timelineItems` rides on the same gate, since only the
 authored-only stale nudges read it; it measured within run-to-run noise
 (hydrating 12 authored PRs: 3.0–3.9 s without it, 2.9–3.4 s with 10 or 20
@@ -223,7 +228,8 @@ Performance notes (measured once; exact figures drift, the ratios hold):
   count-only `issueCount` query is roughly an order of magnitude faster than
   a hydrated one (0.6s versus 7–10s for 50 PRs; ~2.5s fixed plus ~0.1s per
   PR). `count_prs()` exploits this for single-qualifier `--count`
-  (`-c`/`-r`), the status-bar polling path, and the id-only searches for
+  (`-r`, and `-c` without adopt rules, since only an adopted PR's author and
+  repository tell it apart), the status-bar polling path, and the id-only searches for
   everything else. About a third of the search hits overlap across
   qualifiers, which the one-lookup-per-PR union saves; `-a` went from 8–12s
   to ~5s.
@@ -395,9 +401,20 @@ A non-draft PR needs attention when any of these hold:
   unknown commit as `""` and the truncation as one more `""` in
   `changesRequestedCommits`.
 
+An adopted PR (see Adopting) counts as authored for **ready**, **ci-failed**,
+**conflict** and **unresolved**, the owner reasons, but only once no reviewer
+reason fired: while **review** or **new-commits** holds, the PR is a review
+the viewer owes before it is theirs to ship, and it stays in that section
+alone. A conflict hides **review**, as on anyone's PR, so a conflicting
+adopted PR shows under **conflict** even while its review is requested. The
+stale nudges never fire on it: the reviewer they would nudge is the viewer.
+**new-commits** keeps firing on it (unlike on an authored PR), since a bot
+pushing after the viewer approved is exactly what a reviewer must see before
+the PR reads as ready.
+
 Drafts are deliberately parked WIP: **review**, **new-commits**, **ci-failed**
 (red CI is expected while iterating), and **ready** never fire on them. Two
-authored-draft reasons do:
+owned-draft reasons do (the second for authored drafts only):
 
 - **conflict** — same meaning as above: the base moved underneath the draft,
   and resolving early is cheaper than later.
@@ -413,9 +430,9 @@ authored-draft reasons do:
 
 User settings live in `$XDG_CONFIG_HOME/gh-prs/config.json`, separate from the
 machine-managed `snooze.json` (opposite fail-safe needs; a hand-edit must not
-be able to corrupt snooze state). Three keys. The first two tune the **stale**
-and **stale-draft** nudges; the third (`mute`) is covered in its own section
-below:
+be able to corrupt snooze state). Four keys. The first two tune the **stale**
+and **stale-draft** nudges; the other two (`mute` and `adopt`) are covered in
+their own sections below:
 
 - `stale_after` — a duration string (`"3d"`, `"1w"`) parsed by
   `parse_duration()`, or `null` to disable both nudges.
@@ -508,9 +525,11 @@ well-formed, and the count is below the cap; anything else is
 `Labels::Partial`. An `unless_labels` exemption can be ruled out only on a
 complete list — otherwise a hidden label might be the
 exempting one and the PR shows; an unconditional rule (no `unless_labels`)
-needs no label evidence and mutes on the author alone. A PR with `author` in
-its `roles` is never muted, whatever the rules say: authored reasons are the
-actionable ones and mute rules are about other people's review requests.
+needs no label evidence and mutes on the author alone. A PR the viewer owns,
+authored or adopted, is never muted, whatever the rules say: the owner
+reasons are the actionable ones and mute rules are about other people's
+review requests. So when an adopt rule and a mute rule match the same PR,
+adopt wins: showing is the safe direction.
 
 Application mirrors snoozing: only the attention view (table and `--count`)
 consults the rules; `-c`/`-r`/`-a` and `--json` stay exact. `split_muted`
@@ -520,6 +539,56 @@ now-muted PR does not inflate the "snoozed hidden" line, and the view prints a d
 needed attention. The rules ride on the same `settings()` read as the
 staleness settings, so a broken config warns once and yields no rules —
 hiding nothing.
+
+## Adopting (`adopt.rs`, `config.rs`, applied in `gh/fetch.rs`)
+
+An adopt rule is the converse of a mute: it makes a kind of PR the viewer
+did not write their own. The motivating case is a dependency bot in a
+repository the viewer maintains, whose PRs nobody else merges: once the
+viewer has approved one, their review is no longer requested, and without
+the rule the PR drops out of every section. Rules live in `config.json`:
+
+```json
+"adopt": [{ "author": "renovate", "repos": ["acme/widgets", "acme/gadgets"] }]
+```
+
+A rule matches when the PR's author login equals `author` and its
+repository is in `repos`, both compared case-folded, and the viewer did not
+author the PR (an authored PR is the viewer's already, so `adopted` stays
+false on it). Both keys are mandatory; any other key is a `ConfigError`
+(`unless_labels` included: a label exemption would hide, and adopting has
+no use for one yet). `repos` is mandatory because the rule is a search: a
+rule without it would search the author's PRs everywhere and adopt them
+all, so `AdoptRule::new()` returns `None` without repositories and the
+config rejects the rule. As with mute rules, a misspelt repository adopts
+nothing, and one bad rule disables the whole file, with the warning naming
+it. The names go into a search, so they are checked to be names GitHub
+could have issued: a login of letters, digits, `-` and `_` (the REST API's
+`[bot]` suffix would find the PRs and then match none of them), and
+`owner/name` with nothing a search would read as another qualifier.
+
+`fetch_prs()` takes the rules in every view, and marks `adopted` on every
+PR one matches, so a PR's reasons and `--json` do not depend on the view.
+The searches run only when the view's qualifiers include `author`: the
+default view, `-c` and `-a`, the views listing the viewer's own PRs. There
+is one search per author and repository,
+`author:<login> author:app/<login> repo:<owner/name>`: GitHub's `author:`
+matches a user's PRs and `author:app/` a GitHub App's, the GraphQL login a
+rule names cannot tell which it is, and GitHub ORs repeated `author:`
+qualifiers (verified live: the plain form finds nothing for an App, and
+the form that does not apply finds nothing without an error). One search
+per repository keeps each query far from GitHub's 256-character limit,
+whatever a rule lists. Their PRs are hydrated with threads, like authored
+ones, since **unresolved** reads them; a PR only they found and no rule
+matches (a renamed repository the search still resolves) is dropped, since
+nothing would say why it is listed. Such a PR has no search role, so its
+`roles` are empty in `--json`, where `adopted` is the field that says it is
+the viewer's.
+
+The snooze capture fetches with the same rules, so a snoozed adopted PR's
+reasons match the view's. `fetch_pr()`, the merge preflight's lookup, takes
+no rules: `gh prs merge` approves and merges an adopted PR as anyone else's
+(it is not authored, so it is approved first when the viewer has not).
 
 ## Snoozing (`snooze.rs`, applied in `cli/`)
 
@@ -707,7 +776,8 @@ formatting rules are unit tests, the refusals are scenarios.
 
 - The CLI, exit codes (`0` success, `1` failure or partial batch, `2` usage
   error), the store files and `--json` (field names, order, `""` for a
-  missing value, sorted `roles` and `attentionReasons`) are a contract with
+  missing value, sorted `roles` and `attentionReasons`, `adopted` after
+  `roles`) are a contract with
   scripts and with the stores the Python versions wrote: change them
   deliberately, with a conformance scenario.
 - `--json` is a scripting interface: plain UTF-8 JSON, never coloured.

@@ -21,6 +21,7 @@
     "roles": [
       "author"
     ],
+    "adopted": false,
     "attentionReasons": [
       "ready"
     ],
@@ -49,6 +50,7 @@
     "roles": [
       "author"
     ],
+    "adopted": false,
     "attentionReasons": [
       "ci-failed"
     ],
@@ -77,6 +79,7 @@
     "roles": [
       "author"
     ],
+    "adopted": false,
     "attentionReasons": [
       "conflict"
     ],
@@ -105,6 +108,7 @@
     "roles": [
       "author"
     ],
+    "adopted": false,
     "attentionReasons": [],
     "updatedAt": "2099-01-01T00:00:00Z",
     "createdAt": "2099-01-01T00:00:00Z"
@@ -131,6 +135,7 @@
     "roles": [
       "review-requested"
     ],
+    "adopted": false,
     "attentionReasons": [
       "review"
     ],
@@ -159,6 +164,7 @@
     "roles": [
       "review-requested"
     ],
+    "adopted": false,
     "attentionReasons": [
       "review"
     ],
@@ -187,6 +193,7 @@
     "roles": [
       "reviewed-by"
     ],
+    "adopted": false,
     "attentionReasons": [
       "new-commits"
     ],
@@ -215,6 +222,7 @@
     "roles": [
       "author"
     ],
+    "adopted": false,
     "attentionReasons": [
       "stale"
     ],
@@ -243,6 +251,7 @@
     "roles": [
       "author"
     ],
+    "adopted": false,
     "attentionReasons": [
       "stale-draft"
     ],

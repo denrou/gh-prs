@@ -1,0 +1,17 @@
+Needs your review (2)
+widgets  #41  Update dependency pydantic to v3  renovate  2099-01-01
+tools    #47  Update dependency flask to v4     renovate  2099-01-01
+
+Ready to ship (2)
+widgets  #10  Ship the parser                me        2099-01-01
+widgets  #40  Update dependency httpx to v1  renovate  2099-01-01
+
+CI failed (1)
+widgets  #42  Update dependency numpy to v3  renovate  2099-01-01
+
+Conflicts to resolve (1)
+gadgets  #43  Update dependency ruff to v1  renovate  2099-01-01
+
+Unresolved comments — reply or resolve (1)
+gadgets  #44  Update dependency mypy to v2  renovate  2099-01-01
+
