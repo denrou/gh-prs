@@ -124,10 +124,15 @@ pub fn merge_blockers(pr: &PullRequest, mode: MergeMode) -> Vec<String> {
 /// only when nothing above explains it already (failing checks, a missing
 /// review), and not when the viewer's approval, about to be submitted, may
 /// be what lifts it: then the merge goes to GitHub, which decides with the
-/// approval in, and refuses it if a status is missing too.
+/// approval in, and refuses it if a status is missing too. A missing
+/// decision counts here: a ruleset can require a review that GitHub's
+/// `reviewDecision` does not report.
 fn merge_state_blocker(pr: &PullRequest, blockers: &mut Vec<String>) {
-    let approval_may_unblock =
-        should_approve(pr) && pr.review_decision == Reported::Known(ReviewDecision::ReviewRequired);
+    let approval_may_unblock = should_approve(pr)
+        && matches!(
+            pr.review_decision,
+            Reported::Known(ReviewDecision::ReviewRequired) | Reported::Missing
+        );
     match pr.merge_state {
         Reported::Known(MergeStateStatus::Behind) => blockers.push(
             "is behind its base branch, which the branch rules require it to be up to date with"
@@ -215,6 +220,24 @@ mod tests {
             merge_blockers(&approved, MergeMode::Now),
             ["is still awaiting review"]
         );
+    }
+
+    #[test]
+    fn blocked_goes_through_on_no_decision_when_my_approval_may_lift_it() {
+        // A ruleset can require a review while GitHub reports no decision
+        // at all (seen live on 2026-12-01).
+        let pr = PullRequest {
+            review_decision: Reported::Missing,
+            ..in_state(MergeStateStatus::Blocked, clean())
+        };
+        assert!(should_approve(&pr));
+        assert!(merge_blockers(&pr, MergeMode::Now).is_empty());
+        // Already approved by me: my approval is not what it waits for.
+        let approved = PullRequest {
+            my_review: my_review(ReviewState::Approved, "cafe"),
+            ..pr
+        };
+        assert_eq!(merge_blockers(&approved, MergeMode::Now), [BLOCKED]);
     }
 
     #[test]

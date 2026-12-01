@@ -765,7 +765,9 @@ evidence on every axis and the CLI runs in two phases:
    refuses without a flag: `BEHIND` blocks, and so does `BLOCKED` when
    nothing above explains it already (failing checks, a missing review)
    and the viewer's imminent approval cannot be what lifts it
-   (`should_approve` on a `REVIEW_REQUIRED` decision). When it can, the
+   (`should_approve` on a `REVIEW_REQUIRED` or missing decision: a ruleset
+   can require a review that `reviewDecision` leaves null, seen live on
+   2026-12-01). When it can, the
    merge goes to GitHub, which decides with the approval in: if a required
    status is missing as well, the approval lands and the merge is refused,
    stopping the batch there, as before the check existed. This axis
