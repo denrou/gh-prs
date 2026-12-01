@@ -17,7 +17,7 @@
 //!
 //! - `searches` lists the ids each qualifier's search returns (none when
 //!   absent), served a page at a time when the query pages; `issueCounts`
-//!   overrides the match count, for truncation and `--count`. A search
+//!   overrides the match count, for truncation. A search
 //!   without a `:@me` term is keyed by its own terms instead, the `is:`,
 //!   `archived:` and `sort:` ones left out (`"author:bot repo:o/r"`), and
 //!   must be listed (`[]` when it finds nothing): one left out fails.
@@ -186,9 +186,9 @@ impl<'a> Fields<'a> {
             .collect()
     }
 
-    /// The answer to a search (`q`), or `None` when this isn't one: ids with
-    /// `limit` (`search:<qualifier>`, from the `after` cursor on), the count
-    /// alone without (`count:<qualifier>`). A search on the viewer is keyed
+    /// The answer to a search (`q` and `limit`, `search:<qualifier>`), or
+    /// `None` when this isn't one: the ids from the `after` cursor on and
+    /// the match count. A search on the viewer is keyed
     /// by its `<qualifier>:@me` term, without the `:@me`, and finds nothing
     /// when the scenario leaves it out; any other by its own terms, the
     /// `is:`, `archived:` and `sort:` ones left out, and fails when the
@@ -197,6 +197,7 @@ impl<'a> Fields<'a> {
     #[must_use]
     pub fn search(&self, gh: &Value) -> Option<(String, Reply)> {
         let q = self.get("q")?;
+        let limit: usize = self.get("limit")?.parse().unwrap();
         let on_viewer = q
             .split_whitespace()
             .find_map(|token| token.strip_suffix(":@me"));
@@ -215,13 +216,8 @@ impl<'a> Fields<'a> {
         );
         let qualifier = qualifier.as_str();
         if on_viewer.is_none() && !gh["searches"][qualifier].is_array() {
-            let op = if self.get("limit").is_some() {
-                "search"
-            } else {
-                "count"
-            };
             return Some((
-                format!("{op}:{qualifier}"),
+                format!("search:{qualifier}"),
                 Reply::fail(format!(
                     "fake gh: the scenario has no 'searches' entry for '{qualifier}' (list [] for a search that finds nothing)\n"
                 )),
@@ -234,11 +230,6 @@ impl<'a> Fields<'a> {
         let count = gh["issueCounts"][qualifier]
             .as_u64()
             .unwrap_or(ids.len() as u64);
-        let Some(limit) = self.get("limit") else {
-            let data = json!({ "data": { "results": { "issueCount": count } } });
-            return Some((format!("count:{qualifier}"), Reply::ok(data)));
-        };
-        let limit: usize = limit.parse().unwrap();
         let start: usize = self.get("after").map_or(0, |after| after.parse().unwrap());
         let end = ids.len().min(start + limit);
         let nodes: Vec<Value> = ids[start.min(end)..end]

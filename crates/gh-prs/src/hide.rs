@@ -8,7 +8,7 @@
 //! it was hidden.
 //!
 //! The store is `{url: {"since"}}` at `$XDG_CONFIG_HOME/gh-prs/hidden.json`.
-//! Only the attention view (its table and `--count`) consults it.
+//! Only the attention view (its table and `--json`) consults it.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

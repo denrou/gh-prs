@@ -14,7 +14,7 @@ use super::follow::{Screen, human, wait};
 use super::{FAILURE, USAGE, render, settings, ui};
 use crate::attention::Staleness;
 use crate::config::week_days;
-use crate::gh::{GhError, Runner, count_prs, fetch_prs};
+use crate::gh::{GhError, Runner, fetch_prs};
 use crate::hide::{hide_path, load_hidden, split_hidden};
 use crate::mute::split_muted;
 use crate::pr::{PullRequest, Role};
@@ -57,26 +57,6 @@ pub fn run(cli: &Cli, runner: &dyn Runner) -> ExitCode {
         (&ATTENTION, "", Style::new())
     };
     let attention_view = !(cli.created || cli.review || cli.all);
-
-    // A single-qualifier count needs no node data and no de-duplication:
-    // a count-only query answers it in a fraction of the time, exactly.
-    // Adopted PRs join the author search, and only their authors and
-    // repositories tell them apart, so that count takes the full fetch.
-    let adopting = qualifiers.contains(&Role::Author) && !config.adopt.is_empty();
-    if cli.count && qualifiers.len() == 1 && !adopting {
-        return match ui::spinning("Fetching pull requests…", |_| {
-            count_prs(runner, qualifiers[0])
-        }) {
-            Ok(count) => {
-                println!("{count}");
-                ExitCode::SUCCESS
-            }
-            Err(error) => {
-                ui::error(&error.to_string());
-                ExitCode::from(FAILURE)
-            }
-        };
-    }
 
     // The threshold: --stale-after, else config.json, else the default. A
     // bad flag is a hard error (explicit input), a bad config only warns.
@@ -128,20 +108,17 @@ pub fn run(cli: &Cli, runner: &dyn Runner) -> ExitCode {
         }
     };
 
-    // Only the attention view (table and --count) honours mute rules, hides
-    // and snoozes; the explicit views and --json stay exact.
-    if attention_view && !cli.json {
+    // Only the attention view honours mute rules, hides and snoozes; the
+    // explicit views stay exact. Its JSON lists the PRs its table shows, so a
+    // status bar counts them with `jq length`.
+    if attention_view {
         prs = withhold(prs, &config.mute);
+        if cli.json {
+            prs.retain(PullRequest::needs_attention);
+        }
     }
 
-    if cli.count {
-        let count = if attention_view {
-            prs.iter().filter(|pr| pr.needs_attention()).count()
-        } else {
-            prs.len()
-        };
-        println!("{count}");
-    } else if cli.json {
+    if cli.json {
         println!("{}", render::json(&prs));
     } else if attention_view {
         render::attention(&prs, ui::width());
@@ -222,7 +199,7 @@ where
 
 /// Apply mute rules, then hides, then snoozes, saying how many PRs each
 /// withheld that would have needed attention: hiding is never silent, even
-/// for --count. The order matters: a lingering snooze on a muted or hidden
+/// for --json. The order matters: a lingering snooze on a muted or hidden
 /// PR must neither count as "snoozed hidden" nor get pruned.
 fn withhold(prs: Vec<PullRequest>, mute: &[crate::mute::MuteRule]) -> Vec<PullRequest> {
     let attention_count =

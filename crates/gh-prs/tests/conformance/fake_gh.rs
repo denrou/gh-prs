@@ -21,15 +21,14 @@
 //!   reviews, checks or labels in `acme/widgets`); a key given in the
 //!   scenario replaces the default whole.
 //! - `searches` lists the ids each qualifier's search returns (none when
-//!   absent); `issueCounts` overrides the match count, for truncation and
-//!   `--count`.
+//!   absent); `issueCounts` overrides the match count, for truncation.
 //! - `currentRepo` is the repository a bare PR number resolves against
 //!   without `--repo`, standing in for the current directory's git remote.
 //! - `responses` replaces the answer to one operation, for failures and
-//!   malformed output: `search:<qualifier>`, `count:<qualifier>`, `hydrate`,
-//!   `resource:<url>`, `view:<ref>`, `approve:<url>`, `merge:<url>`. Each
-//!   is `{"exit", "stdout", "stderr"}`, all optional; a non-string `stdout`
-//!   is serialized as JSON.
+//!   malformed output: `search:<qualifier>`, `hydrate`, `resource:<url>`,
+//!   `view:<ref>`, `approve:<url>`, `merge:<url>`. Each is
+//!   `{"exit", "stdout", "stderr"}`, all optional; a non-string `stdout` is
+//!   serialized as JSON.
 //!
 //! Write calls (`pr review`, `pr merge`) are appended to the log the harness
 //! compares, whatever they answer.

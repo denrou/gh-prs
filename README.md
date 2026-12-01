@@ -125,9 +125,7 @@ gh prs              # PRs that need your attention (default)
 gh prs -c/--created # every open PR you created or adopted (alias: --me)
 gh prs -r/--review  # every PR awaiting your review
 gh prs -a/--all     # every PR you are involved with
-gh prs --json       # raw JSON (for scripting)
-gh prs --count      # print only the PR count for the selected view
-                    # (attention count by default; handy for status bars)
+gh prs --json       # the selected view as JSON (for scripting and status bars)
 gh prs --no-color   # disable colored output
 gh prs -f/--follow  # keep the view on screen, refreshed every minute (Ctrl-C to quit)
 gh prs -r -f 30s    # …any view, at another interval (at least 10s)
@@ -152,11 +150,12 @@ gh prs merge 123 --admin    # …or bypass branch protection (as gh pr merge --a
 gh prs --stale-after 5d  # flag your PRs (review-waiting or draft) quiet this long
 ```
 
-`--count` exits non-zero when fetching fails, so status-bar scripts can tell
-"no PRs" apart from "the lookup broke". With `-c` or `-r` it uses a fast
-count-only query (well under a second) — ideal for frequent polling. With
-`adopt` rules, `-c --count` takes the full lookup instead (a few seconds):
-only each PR's author and repository tell an adopted one apart.
+`--json` lists the PRs the table would show: in the default view, the ones
+that need you, after mute rules, hides and snoozes; with `-c`, `-r` or `-a`,
+every PR of that view. A status bar counts them with `gh prs --json | jq
+length` and can list them in a menu from the same call. It exits non-zero
+when fetching fails, so a script can tell "no PRs" apart from "the lookup
+broke".
 
 `--follow` redraws the view in place, in the terminal's alternate screen, like
 `watch`. The interval runs from the end of one refresh to the start of the
@@ -199,8 +198,8 @@ open-ended snooze, the PR must be in your attention view when you snooze it
 (and the view must be readable); otherwise the command tells you so and
 suggests `--for`, which snoozes on head and window alone. The attention view
 prints how many snoozed PRs it withheld on stderr — hiding is visible, never
-silent. Explicit views (`-c`/`-r`/`-a`), `--count` for those views, and
-`--json` ignore snoozes entirely, so scripts and exact counts are unaffected.
+silent. Explicit views (`-c`/`-r`/`-a`), and their `--json`, ignore snoozes
+entirely.
 
 Snoozes are stored locally in `~/.config/gh-prs/snooze.json` (honors
 `$XDG_CONFIG_HOME`); they never touch the PR on GitHub. An open-ended snooze
@@ -222,8 +221,8 @@ PR references work exactly as for snoozing.
 Hiding is the one place the tool takes your word over the PR's state, so
 keep it for PRs you have decided are not yours to act on: a hidden PR stays
 hidden even if someone re-requests your review. As with snoozes, the
-attention view says how many hidden PRs it withheld, and explicit views,
-their counts, and `--json` are unaffected. The store is
+attention view says how many hidden PRs it withheld, and explicit views and
+their `--json` are unaffected. The store is
 `~/.config/gh-prs/hidden.json`.
 
 ### Merging
@@ -307,9 +306,9 @@ in the ones you maintain. `repos` scopes a rule _in_ rather than _out_ on
 purpose: a misspelt repository makes the rule match nothing, so the PRs show
 instead of a repository you meant to keep going quiet. Where a snooze
 silences one state of one PR, a mute rule silences a kind of PR for good.
-Muted PRs drop out of the default view and `--count`; a dim line on stderr
-says how many were withheld, and `gh prs -r` (like `-a` and `--json`) still
-lists them, so nothing disappears without a trace. Logins, labels and
+Muted PRs drop out of the default view and its `--json`; a dim line on stderr
+says how many were withheld, and `gh prs -r` (like `-a`) still lists them, so
+nothing disappears without a trace. Logins, labels and
 repositories match case-insensitively. Use the author login as GitHub's API
 reports it — a GitHub App is its slug without the `[bot]` suffix; `gh prs -r
 --json` prints the `author`, `labels` and `repo` the tool sees. Your own PRs

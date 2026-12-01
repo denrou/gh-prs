@@ -9,8 +9,8 @@ mod parse;
 mod queries;
 
 pub use fetch::{
-    REVIEW_PAGE_LIMIT, SEARCH_LIMIT, approve_pr, count_prs, fetch_pr, fetch_pr_head, fetch_prs,
-    merge_pr, resolve_pr,
+    REVIEW_PAGE_LIMIT, SEARCH_LIMIT, approve_pr, fetch_pr, fetch_pr_head, fetch_prs, merge_pr,
+    resolve_pr,
 };
 pub use gh_common::gh::{GH_TIMEOUT, GhCli, GhError, Output, Runner};
 use gh_common::gh::{SearchResult, Task, flags, gather, graphql, nodes_by_id, search_ids};

@@ -30,13 +30,9 @@ pub struct Cli {
     #[arg(short = 'a', long = "all", group = "view")]
     pub all: bool,
 
-    /// output raw JSON instead of a table
+    /// output the PRs of the selected view as JSON instead of a table
     #[arg(long)]
     pub json: bool,
-
-    /// print only the number of PRs in the selected view (for status bars)
-    #[arg(long)]
-    pub count: bool,
 
     /// flag PRs you created that have gone this long without activity while
     /// still awaiting review or still draft (e.g. 3d, 1w; default 3d,
@@ -54,7 +50,7 @@ pub struct Cli {
         num_args = 0..=1,
         default_missing_value = "1m",
         value_parser = super::follow::parse_interval,
-        conflicts_with_all = ["json", "count"],
+        conflicts_with = "json",
     )]
     pub follow: Option<std::time::Duration>,
 
@@ -224,12 +220,12 @@ mod tests {
 
     #[test]
     fn unambiguous_prefixes_are_accepted() {
-        assert!(parse(&["--cou"]).unwrap().count);
+        assert!(parse(&["--js"]).unwrap().json);
     }
 
     #[test]
-    fn the_removed_snooze_flags_are_plain_errors() {
-        for flag in ["--snooze", "--unsnooze", "--snoozed"] {
+    fn the_removed_flags_are_plain_errors() {
+        for flag in ["--snooze", "--unsnooze", "--snoozed", "--count"] {
             assert!(parse(&[flag]).is_err(), "{flag}");
         }
     }

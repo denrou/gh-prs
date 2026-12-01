@@ -1,22 +1,23 @@
 {
   "args": [
-    "-a",
-    "--count"
+    "--json"
   ],
   "gh": {
     "viewer": "me",
     "searches": {
       "author": [
-        "A_READY"
-      ],
-      "involves": [
         "A_READY",
-        "R_NEWCOMMITS"
+        "A_CI",
+        "A_CONFLICT",
+        "A_STALE",
+        "A_UNRESOLVED",
+        "A_STACKED",
+        "A_DRAFT"
+      ],
+      "review-requested": [
+        "R_REVIEW"
       ],
       "reviewed-by": [
-        "R_NEWCOMMITS"
-      ],
-      "assignee": [
         "R_NEWCOMMITS"
       ]
     },
@@ -76,6 +77,30 @@
         "reviewDecision": "REVIEW_REQUIRED",
         "updatedAt": "2001-01-01T00:00:00Z"
       },
+      "A_UNRESOLVED": {
+        "number": 14,
+        "title": "Rename the module",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "reviewThreads": {
+          "nodes": [
+            {
+              "isResolved": false,
+              "comments": {
+                "nodes": [
+                  {
+                    "author": {
+                      "login": "alice"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
       "A_STACKED": {
         "number": 15,
         "title": "Stacked on the parser",
@@ -100,7 +125,7 @@
       },
       "R_REVIEW": {
         "number": 20,
-        "title": "Fix the parser",
+        "title": "Fix [link=https://evil.example]the[/link] parser",
         "author": {
           "login": "alice"
         },
@@ -136,58 +161,6 @@
             }
           ]
         }
-      },
-      "R_PENDING": {
-        "number": 22,
-        "title": "Add retries",
-        "author": {
-          "login": "carol"
-        },
-        "reviewDecision": "REVIEW_REQUIRED",
-        "commits": {
-          "nodes": [
-            {
-              "commit": {
-                "statusCheckRollup": {
-                  "state": "PENDING"
-                }
-              }
-            }
-          ]
-        },
-        "reviewRequests": {
-          "nodes": [
-            {
-              "requestedReviewer": {
-                "__typename": "User",
-                "login": "me"
-              }
-            }
-          ]
-        }
-      },
-      "R_OBJECTED": {
-        "number": 23,
-        "title": "Drop the cache",
-        "author": {
-          "login": "dave"
-        },
-        "reviewDecision": "CHANGES_REQUESTED"
-      },
-      "X_ELSEWHERE": {
-        "number": 30,
-        "title": "Not in any search",
-        "author": {
-          "login": "erin"
-        }
-      },
-      "X_MERGED": {
-        "number": 31,
-        "title": "Already merged",
-        "author": {
-          "login": "erin"
-        },
-        "state": "MERGED"
       }
     }
   }

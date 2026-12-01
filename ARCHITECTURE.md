@@ -51,7 +51,7 @@ a merge, an unrecognised review state counting as submitted for
 - **`gh/`** — What gh-prs asks of GitHub, through `gh_common::gh` and the
   user's existing `gh auth` session, with no state of its own:
   `queries.rs` the GraphQL text (`PR_FRAGMENT`); `parse.rs` the raw serde
-  types and `to_pull_request()`; `fetch.rs` `fetch_prs()`, `count_prs()`,
+  types and `to_pull_request()`; `fetch.rs` `fetch_prs()`,
   `fetch_pr()`, `fetch_pr_head()`, `resolve_pr()`, `approve_pr()` and
   `merge_pr()`. `approve_pr()`/`merge_pr()` are the only functions in the
   codebase that write to GitHub.
@@ -175,8 +175,8 @@ the stores afterwards, and the log of write calls `gh` received). The fake
 it answers by meaning (a search for this qualifier, these ids, this URL),
 not by argument bytes, so it doesn't depend on batching or ordering.
 
-Comparison is exact for exit codes, the stores (as parsed JSON), `--json`,
-`--count` and the write-call log (which matters most for `merge`: the exact
+Comparison is exact for exit codes, the stores (as parsed JSON), `--json`
+and the write-call log (which matters most for `merge`: the exact
 `--match-head-commit` oid, and that nothing was called when the preflight
 aborted). Stdout and stderr compare with whitespace collapsed, because
 column spacing and wrapping are not part of the contract; read-only `gh`
@@ -227,21 +227,19 @@ Performance notes (measured once; exact figures drift, the ratios hold):
 - Node _hydration_ dominates search cost, not the search itself — a
   count-only `issueCount` query is roughly an order of magnitude faster than
   a hydrated one (0.6s versus 7–10s for 50 PRs; ~2.5s fixed plus ~0.1s per
-  PR). `count_prs()` exploits this for single-qualifier `--count`
-  (`-r`, and `-c` without adopt rules, since only an adopted PR's author and
-  repository tell it apart), the status-bar polling path, and the id-only searches for
-  everything else. About a third of the search hits overlap across
+  PR), which is why the searches return ids only. `--count` used it for
+  `-c` and `-r` until the flag went (2026-12-01): the status bar polls the
+  attention view, which hydrates anyway, and nothing else called it. About a third of the search hits overlap across
   qualifiers, which the one-lookup-per-PR union saves; `-a` went from 8–12s
   to ~5s.
 - Each search is capped at `SEARCH_LIMIT` (100) nodes; searches are
   `sort:updated-desc`, so truncation keeps the most recently updated PRs, and
   when `issueCount` exceeds the cap `fetch_prs()` reports the truncation
-  through its `on_warning` callback (the CLI prints it to stderr). Counts
-  from `count_prs()` are exact regardless of the cap.
+  through its `on_warning` callback (the CLI prints it to stderr).
 
 ## Error handling
 
-"Error" must never look like "nothing to do" (critical for `--count` in status
+"Error" must never look like "nothing to do" (critical for `--json` in status
 bars). All `gh` failures are a `GhError` — including per-qualifier search
 and per-batch lookup failures (partial results would silently hide PRs),
 subprocess timeouts (60 s, `wait-timeout` kills `gh`), any deviation from
@@ -538,8 +536,8 @@ reasons are the actionable ones and mute rules are about other people's
 review requests. So when an adopt rule and a mute rule match the same PR,
 adopt wins: showing is the safe direction.
 
-Application mirrors snoozing: only the attention view (table and `--count`)
-consults the rules; `-c`/`-r`/`-a` and `--json` stay exact. `split_muted`
+Application mirrors snoozing: only the attention view (table and `--json`)
+consults the rules; `-c`/`-r`/`-a` stay exact. `split_muted`
 runs _before_ `split_hidden` and `split_snoozed`, so a lingering snooze on a
 now-muted PR does not inflate the "snoozed hidden" line, and the view prints a dim
 "N PR(s) muted by config" on stderr counting only muted PRs that would have
@@ -612,7 +610,7 @@ no rules: `gh prs merge` approves and merges an adopted PR as anyone else's
 `attention_reasons` at snooze time (a sorted list, captured by fetching the
 attention view once), and — only with `--for 12h/3d/1w`, counted as
 described under Configuration — an expiry timestamp; the default attention
-view (table and `--count`) then hides the PR while _all_ hold: head
+view (table and `--json`) then hides the PR while _all_ hold: head
 unchanged, reason set unchanged, and the window (if any) still open. Without
 `--for` the snooze is open-ended: "wake me when something changes", lifted
 only by a push or a change of status. The reason check is what lets a PR
@@ -638,8 +636,8 @@ open-ended, so a half-written entry cannot hide a PR indefinitely. Entries
 written before reason-tracking (no `reasons` key) keep working on
 head-and-window alone. Dead entries are pruned — with an on-stderr "snooze
 expired" warning when the PR actually resurfaced — and the view reports how
-many attention-worthy PRs it withheld. Explicit views (`-c`/`-r`/`-a`), fast
-counts, and `--json` never consult the store — their output stays exact.
+many attention-worthy PRs it withheld. Explicit views (`-c`/`-r`/`-a`), in
+a table or in `--json`, never consult the store — their output stays exact.
 Entries whose PR no longer appears in any search are kept while their window
 is open (the PR may be closed _or_ merely beyond the 100-node cap; deleting
 on absence would lose live snoozes) and pruned quietly once it elapses. An
@@ -656,7 +654,7 @@ the bare `gh prs snooze` listing the store (like `git branch`; `--for`
 without refs is rejected — it means a forgotten ref, not a listing request).
 The pre-subcommand flags (`--snooze`/`--unsnooze`/`--snoozed`) are plain
 usage errors (exit `2`), and combining a subcommand with the view flags
-(`-c`/`-r`/`-a`, `--count`, `--json`, `--stale-after`) is rejected rather
+(`-c`/`-r`/`-a`, `--json`, `--stale-after`) is rejected rather
 than silently ignored. Each subcommand takes one or more PR references,
 following `gh`'s own conventions: a bare number (`123`) or a full URL. A
 bare number is scoped by `-R/--repo owner/repo`, or — when that's omitted —
@@ -675,7 +673,7 @@ never clobbering the file.
 ## Hiding (`hide.rs`, applied in `cli/`)
 
 `gh prs hide <pr>...` records the PR's URL and a `since` timestamp — nothing
-else — and the default attention view (table and `--count`) withholds the
+else — and the default attention view (table and `--json`) withholds the
 PR until `gh prs unhide <pr>...`. It exists for the case neither snoozing
 nor muting covers: a review requested from the viewer _personally_ (so the
 **review** reason keeps firing even once the PR is approved) that a teammate
@@ -692,8 +690,7 @@ Application order in the view is mute → hide → snooze, so a lingering
 snooze on a hidden PR neither inflates the "snoozed hidden" line nor gets
 pruned (the view never writes the hide store). The view prints a dim
 "N hidden PR(s) withheld" on stderr counting only PRs that would have needed
-attention; explicit views (`-c`/`-r`/`-a`), fast counts, and `--json` never
-consult the store. A corrupt store warns and hides nothing on the view path
+attention; explicit views (`-c`/`-r`/`-a`) never consult the store. A corrupt store warns and hides nothing on the view path
 but is fatal for the subcommands (same reasoning as snoozes: never clobber
 the file, never render a half-parsed store).
 
@@ -769,7 +766,7 @@ confirmation step before it can ship.
 `--follow [INTERVAL]` (default 1m, floor 10s) reruns the view until Ctrl-C:
 the same fetch, the same mute → hide → snooze, the same table, drawn as a
 frame in the terminal's alternate screen under a status line. It refuses
-`--json` and `--count` (scripts poll on their own) and a stdout that is not
+`--json` (scripts poll on their own) and a stdout that is not
 a terminal (exit `2`). The interval counts from the end of one fetch, so a
 slow fetch never queues the next. A failed fetch only rewrites the status
 line, so the last table stays on screen under the error, and the wait
@@ -796,7 +793,11 @@ formatting rules are unit tests, the refusals are scenarios.
   `roles`) are a contract with
   scripts and with the stores the Python versions wrote: change them
   deliberately, with a conformance scenario.
-- `--json` is a scripting interface: plain UTF-8 JSON, never coloured.
+- `--json` is a scripting interface: plain UTF-8 JSON, never coloured, of
+  the PRs the view's table shows (in the attention view, those that need
+  attention once mutes, hides and snoozes are applied). It replaced
+  `--count` (2026-12-01): a status bar counts with `jq length` and lists the
+  PRs from the same call, and an error exits non-zero as before.
 - Tables are drawn by hand (`gh_common::table`, with gh-prs's columns and
   layout in `cli/render.rs`), with no layout crate: a
   title line with a count, then rows with no column headers or borders,
