@@ -786,6 +786,62 @@ mod tests {
         }
 
         #[test]
+        fn found_by_a_reviewer_search_too_it_still_gets_its_threads() {
+            // The motivating case: a bump I approved, which reviewed-by and
+            // the adopted search both find.
+            let approved = node(
+                2,
+                json!({
+                    "author": {"login": "renovate"},
+                    "reviewDecision": "APPROVED",
+                    "reviewThreads": {"nodes": [{
+                        "isResolved": false,
+                        "comments": {"nodes": [{"author": {"login": "alice"}}]},
+                    }]},
+                }),
+            );
+            let gh = FakeGh::with(&[
+                ("author", Ok(("me", vec![], 0))),
+                ("reviewed-by", Ok(("me", vec![approved.clone()], 1))),
+                (IN_WIDGETS, Ok(("me", vec![approved], 1))),
+                (IN_GADGETS, Ok(("me", vec![], 0))),
+            ]);
+            let (prs, _) =
+                fetch_adopting(&gh, &[Role::Author, Role::ReviewedBy], &rules()).unwrap();
+            assert_eq!(gh.lookups(), [(vec!["PR_2".to_owned()], true)]);
+            assert_eq!(prs[0].roles, BTreeSet::from([Role::ReviewedBy]));
+            assert_eq!(
+                prs[0].attention,
+                BTreeSet::from([Reason::Ready, Reason::Unresolved])
+            );
+        }
+
+        #[test]
+        fn a_full_threads_page_warns_as_on_my_own() {
+            // A full page, every thread answered by me last.
+            let answered: Vec<Value> = (0..REVIEW_PAGE_LIMIT)
+                .map(|_| json!({"isResolved": false, "comments": {"nodes": [{"author": {"login": "me"}}]}}))
+                .collect();
+            let threads = node(
+                42,
+                json!({"author": {"login": "renovate"}, "reviewThreads": {"nodes": answered}}),
+            );
+            let gh = FakeGh::with(&[
+                ("author", Ok(("me", vec![], 0))),
+                (IN_WIDGETS, Ok(("me", vec![threads], 1))),
+                (IN_GADGETS, Ok(("me", vec![], 0))),
+            ]);
+            let (prs, warnings) = fetch_adopting(&gh, &[Role::Author], &rules()).unwrap();
+            assert!(prs[0].adopted);
+            assert_eq!(
+                warnings,
+                [
+                    "acme/widgets#42: it has more than 50 review threads; unresolved-comment detection may miss some"
+                ]
+            );
+        }
+
+        #[test]
         fn a_pr_no_rule_matches_is_dropped() {
             // A renamed repository: the search still finds it under its
             // old name, the rule no longer matches it.

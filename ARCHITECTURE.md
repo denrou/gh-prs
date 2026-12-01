@@ -408,9 +408,16 @@ the viewer owes before it is theirs to ship, and it stays in that section
 alone. A conflict hides **review**, as on anyone's PR, so a conflicting
 adopted PR shows under **conflict** even while its review is requested. The
 stale nudges never fire on it: the reviewer they would nudge is the viewer.
-**new-commits** keeps firing on it (unlike on an authored PR), since a bot
-pushing after the viewer approved is exactly what a reviewer must see before
-the PR reads as ready.
+Where **stale** would sit on an authored PR (nothing else fired and it
+awaits review), an adopted one without an active review of the viewer's
+gets **review** at once, requested or not: a bot that requests nobody must
+not leave its PR in no section. Without a review policy (a missing
+decision), the viewer's own approval of the head counts for **ready** on an
+adopted PR, so approving a bot's PR in such a repository is what ships it;
+an authored PR keeps needing `APPROVED`. **new-commits** keeps firing on an
+adopted PR (unlike on an authored one), since a bot pushing after the
+viewer approved is exactly what a reviewer must see before the PR reads as
+ready.
 
 Drafts are deliberately parked WIP: **review**, **new-commits**, **ci-failed**
 (red CI is expected while iterating), and **ready** never fire on them. Two
@@ -568,7 +575,10 @@ could have issued: a login of letters, digits, `-` and `_` (the REST API's
 `owner/name` with nothing a search would read as another qualifier.
 
 `fetch_prs()` takes the rules in every view, and marks `adopted` on every
-PR one matches, so a PR's reasons and `--json` do not depend on the view.
+PR one matches, so `adopted` does not depend on the view. The reasons can:
+in `-r`, which runs no adopted search, an adopted PR is hydrated without
+threads, so **unresolved** stays quiet there, as it does in any view on a
+PR whose threads were not fetched.
 The searches run only when the view's qualifiers include `author`: the
 default view, `-c` and `-a`, the views listing the viewer's own PRs. There
 is one search per author and repository,

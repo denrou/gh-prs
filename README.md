@@ -66,7 +66,10 @@ bumps in a repository you maintain, count as yours in **Ready to ship**,
 **CI failed**, **Conflicts to resolve** and **Unresolved comments**, once no
 review of yours is pending on them: while one is, they stay under **Needs
 your review** or **New commits since your review**. They never get the two
-nudges, since the only person to nudge would be you.
+nudges, since the only person to nudge would be you: one still waiting on a
+review, with nothing else wrong, is under **Needs your review** whether or
+not anyone requested you. In a repository without a review policy, your own
+approval is what makes one ready to ship.
 
 ## Prerequisites
 
@@ -331,8 +334,9 @@ first if you haven't.
 An unreadable or invalid config only warns and falls back to the defaults
 (3-day calendar threshold, no mute or adopt rules), so a typo never breaks
 the tool — and a broken `mute` list hides nothing rather than guessing which
-rules you meant (a broken `adopt` list adopts nothing, but the warning says
-which rule is at fault).
+rules you meant. That holds for any bad rule: a broken `adopt` rule (say an
+author copied with its `[bot]` suffix) drops the mute rules and the
+staleness settings too, and the warning names the rule at fault.
 
 ## gh issues
 

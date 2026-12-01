@@ -1,0 +1,50 @@
+{
+  "args": [
+    "snooze",
+    "40",
+    "-R",
+    "acme/widgets",
+    "--no-color"
+  ],
+  "files": {
+    "config.json": {
+      "adopt": [
+        {
+          "author": "renovate",
+          "repos": [
+            "acme/widgets"
+          ]
+        }
+      ]
+    }
+  },
+  "gh": {
+    "viewer": "me",
+    "searches": {
+      "author:renovate author:app/renovate repo:acme/widgets": [
+        "BOT_APPROVED"
+      ]
+    },
+    "nodes": {
+      "BOT_APPROVED": {
+        "number": 40,
+        "title": "Update dependency httpx to v1",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

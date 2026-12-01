@@ -14,7 +14,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::pr::{
-    Checks, Mergeable, PullRequest, Reason, Reported, ReviewDecision, ReviewState, Role,
+    Checks, Mergeable, Oid, PullRequest, Reason, Reported, ReviewDecision, ReviewState, Role,
 };
 
 /// A Monday to anchor the week for the skip-weekends clock, and the offset
@@ -178,10 +178,8 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
                 // Positive evidence only: GitHub's UNKNOWN mergeability must
                 // not read as "no conflict", and a stacked PR would merge
                 // into its parent instead of shipping.
-                if matches!(
-                    pr.review_decision,
-                    Reported::Known(ReviewDecision::Approved)
-                ) && matches!(pr.mergeable, Reported::Known(Mergeable::Mergeable))
+                if approved(pr, my_state, reviewed_commit)
+                    && matches!(pr.mergeable, Reported::Known(Mergeable::Mergeable))
                     && !pr.stacked
                 {
                     reasons.insert(Reason::Ready);
@@ -194,17 +192,48 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
         if pr.unresolved_feedback {
             reasons.insert(Reason::Unresolved);
         }
-        // The soft nudge comes last: nothing above is mine to act on, yet
-        // the PR has waited on reviewers past the threshold. Not on an
-        // adopted PR: the only reviewer left to nudge is me.
-        if pr.is_authored() && reasons.is_empty() && awaiting_review(pr) && stale() {
-            reasons.insert(Reason::Stale);
+        // Last, when nothing above is mine to act on yet the PR waits on a
+        // review: on my own PR, the soft nudge once it has waited past the
+        // threshold; on an adopted one the reviewer it waits on is me,
+        // whether or not anyone asked, so it is a review to give now.
+        if reasons.is_empty() && awaiting_review(pr) {
+            if pr.is_authored() {
+                if stale() {
+                    reasons.insert(Reason::Stale);
+                }
+            } else if !has_active_review {
+                reasons.insert(Reason::Review);
+            }
         }
     }
     reasons
 }
 
-/// True when an authored PR is still waiting on its reviewers.
+/// True when an owned PR has the approval it needs to ship.
+///
+/// Without a review policy (a missing decision), nobody's approval is
+/// required: on an adopted PR, my own approval of the head stands in, so a
+/// bot's PR I signed off on reads as ready; on mine, nothing does, as
+/// before.
+fn approved(
+    pr: &PullRequest,
+    my_state: Option<&Reported<ReviewState>>,
+    reviewed: Option<&Oid>,
+) -> bool {
+    match pr.review_decision {
+        Reported::Known(ReviewDecision::Approved) => true,
+        Reported::Missing => {
+            pr.adopted
+                && my_state == Some(&Reported::Known(ReviewState::Approved))
+                && reviewed.is_some()
+                && reviewed == pr.head.as_ref()
+        }
+        Reported::Known(ReviewDecision::ChangesRequested | ReviewDecision::ReviewRequired)
+        | Reported::Unrecognised(_) => false,
+    }
+}
+
+/// True when an owned PR is still waiting on its reviewers.
 ///
 /// Not approved (that's waiting to merge), and not a changes-requested the
 /// author is still reworking, with one carve-out: GitHub keeps reporting
@@ -1261,13 +1290,64 @@ mod tests {
         }
 
         #[test]
-        fn never_nudged_as_stale() {
+        fn waiting_on_a_review_nobody_asked_of_me_is_mine_to_give() {
             // Quiet for weeks and awaiting review: on my own PR, 'stale'.
+            for decision in [known(ReviewDecision::ReviewRequired), Reported::Missing] {
+                let pr = PullRequest {
+                    review_decision: decision,
+                    ..adopted()
+                };
+                assert_eq!(timed(&pr), reasons(&[Review]), "{pr:?}");
+                assert_eq!(bare(&pr), reasons(&[Review]), "no clock needed");
+            }
+        }
+
+        #[test]
+        fn red_or_conflicting_comes_before_that_review() {
             let pr = PullRequest {
                 review_decision: known(ReviewDecision::ReviewRequired),
+                checks: Checks::Failure,
+                ..adopted()
+            };
+            assert_eq!(timed(&pr), reasons(&[CiFailed]));
+        }
+
+        #[test]
+        fn my_approval_waiting_on_another_is_not_a_review_to_give() {
+            // Two approvals required: mine is in, someone else's is not.
+            let pr = PullRequest {
+                review_decision: known(ReviewDecision::ReviewRequired),
+                my_review: my_review(ReviewState::Approved, "head"),
+                head: oid("head"),
                 ..adopted()
             };
             assert_eq!(timed(&pr), reasons(&[]));
+        }
+
+        #[test]
+        fn without_a_review_policy_my_approval_of_the_head_ships_it() {
+            let mine = |commit| PullRequest {
+                review_decision: Reported::Missing,
+                checks: Checks::Success,
+                mergeable: known(Mergeable::Mergeable),
+                my_review: my_review(ReviewState::Approved, commit),
+                head: oid("head"),
+                ..adopted()
+            };
+            assert_eq!(timed(&mine("head")), reasons(&[Ready]));
+            // An approval of an older commit: new commits to look at first.
+            let moved = PullRequest {
+                roles: roles(&[ReviewedBy]),
+                ..mine("old")
+            };
+            assert_eq!(timed(&moved), reasons(&[NewCommits]));
+            // On my own PR, nobody's approval is a sign-off: no change there.
+            let authored = PullRequest {
+                adopted: false,
+                roles: roles(&[Author]),
+                ..mine("head")
+            };
+            assert_eq!(bare(&authored), reasons(&[]));
         }
 
         #[test]

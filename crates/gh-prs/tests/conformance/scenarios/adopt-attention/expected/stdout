@@ -1,6 +1,7 @@
-Needs your review (2)
+Needs your review (3)
 widgets  #41  Update dependency pydantic to v3  renovate  2099-01-01
 tools    #47  Update dependency flask to v4     renovate  2099-01-01
+widgets  #45  Update dependency black to v25    renovate  2001-01-01
 
 Ready to ship (2)
 widgets  #10  Ship the parser                me        2099-01-01
