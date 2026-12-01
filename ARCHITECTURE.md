@@ -763,16 +763,21 @@ evidence on every axis and the CLI runs in two phases:
    decision this version doesn't recognise does too (a value GitHub adds
    later must not let a merge through), while a missing one passes (no
    review policy applies). The merge state must not be one `gh pr merge`
-   refuses without a flag: `BEHIND` blocks, and so does `BLOCKED` unless
-   the viewer's imminent approval may be what lifts it (`should_approve`
-   on a `REVIEW_REQUIRED` decision); then the merge goes to GitHub, which
-   decides with the approval in. This axis deliberately inverts the rule
-   above: an unknown, missing or unrecognised merge state passes, because
-   the branch rules are GitHub's to enforce, so a wrong guess here can only
-   cost a refused merge, never a bad one, and the blocker exists only to
-   keep a batch from stopping halfway. `--auto`
+   refuses without a flag: `BEHIND` blocks, and so does `BLOCKED` when
+   nothing above explains it already (failing checks, a missing review)
+   and the viewer's imminent approval cannot be what lifts it
+   (`should_approve` on a `REVIEW_REQUIRED` decision). When it can, the
+   merge goes to GitHub, which decides with the approval in: if a required
+   status is missing as well, the approval lands and the merge is refused,
+   stopping the batch there, as before the check existed. This axis
+   deliberately inverts the rule above: an unknown, missing or
+   unrecognised merge state passes, because the branch rules are GitHub's
+   to enforce, so a wrong guess here can only cost a refused merge, never
+   a bad one, and the blocker exists only to keep a batch from stopping
+   halfway. `--auto`
    hands checks, a pending review requirement and the merge state to
-   GitHub's auto-merge (it waits for them) but keeps blocking on
+   GitHub's auto-merge (it waits for them, for good if a required status
+   never comes, while the PR stays under **blocked**) but keeps blocking on
    `CHANGES_REQUESTED` — a human objected — and on an unrecognised
    decision. `--admin` mirrors GitHub's administrator bypass: checks, the
    review decision and the merge state are not preflighted; the
@@ -825,6 +830,11 @@ formatting rules are unit tests, the refusals are scenarios.
   scripts and with the stores the Python versions wrote: change them
   deliberately, with a conformance scenario.
 - `--json` is a scripting interface: plain UTF-8 JSON, never coloured.
+- Every query carrying `PR_FRAGMENT` sends the merge-info preview `Accept`
+  header (`MERGE_INFO_PREVIEW`): `mergeStateStatus` sat behind it for
+  years, github.com no longer needs it, an older Enterprise Server may, and
+  `gh api` sends only `Accept: */*` of its own, so without it such a server
+  would fail every view and the merge lookup.
 - Tables are drawn by hand (`gh_common::table`, with gh-prs's columns and
   layout in `cli/render.rs`), with no layout crate: a
   title line with a count, then rows with no column headers or borders,

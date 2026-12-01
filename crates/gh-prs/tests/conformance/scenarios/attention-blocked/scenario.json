@@ -29,6 +29,9 @@
       ],
       "author:renovate author:app/renovate repo:acme/widgets": [
         "BOT_BLOCKED"
+      ],
+      "review-requested": [
+        "R_REVIEW"
       ]
     },
     "nodes": {

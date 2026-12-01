@@ -57,6 +57,12 @@ fragment prFields on PullRequest {
 }
 ";
 
+/// Sent with every query that carries [`PR_FRAGMENT`]: `mergeStateStatus`
+/// sat behind this preview for years. github.com no longer needs it, an
+/// older Enterprise Server may, and `gh api` sends none of its own
+/// (`Accept: */*`), so without it such a server would fail every view.
+pub const MERGE_INFO_PREVIEW: &str = "Accept: application/vnd.github.merge-info-preview+json";
+
 /// A search returns node ids only: hydrating the nodes is what costs, and
 /// GitHub answers HTTP 502 to any request running past ~10s, which a 50-PR
 /// hydrated search reached.

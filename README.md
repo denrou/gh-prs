@@ -260,8 +260,10 @@ commit that was checked, so a push landing in between makes GitHub refuse it
 rather than merging something you didn't look at.
 
 Two flags relax the checks the way `gh pr merge` itself does. `--auto` enables
-auto-merge instead of merging now, so running or failing checks and a pending
-review requirement are left to GitHub to wait on; a standing "changes
+auto-merge instead of merging now, so running or failing checks, a pending
+review requirement and the branch rules are left to GitHub to wait on (a
+required status nobody ever sets keeps it waiting; the PR stays under
+**Approved but GitHub blocks the merge** meanwhile); a standing "changes
 requested" review still blocks. `--admin` uses administrator privileges to
 bypass branch protection, so checks, the review decision and GitHub's verdict
 are not preflighted at all. Neither lifts the unconditional checks above, and they
