@@ -567,9 +567,14 @@ false on it). Both keys are mandatory; any other key is a `ConfigError`
 no use for one yet). `repos` is mandatory because the rule is a search: a
 rule without it would search the author's PRs everywhere and adopt them
 all, so `AdoptRule::new()` returns `None` without repositories and the
-config rejects the rule. As with mute rules, a misspelt repository adopts
-nothing, and one bad rule disables the whole file, with the warning naming
-it. The names go into a search, so they are checked to be names GitHub
+config rejects the rule. As with mute rules, one bad rule disables the
+whole file, with the warning naming it, and a misspelt repository adopts
+nothing. So does a renamed one, and here the silence costs: the search does
+not follow a rename (verified live), so the bot's PRs drop out of sight
+again until the rule is updated, with nothing said. Checking each
+repository would cost a request on every run and every `--follow` refresh,
+for a case the rule's author fixes once; `gh prs -c` lists what a rule
+adopts. The names go into a search, so they are checked to be names GitHub
 could have issued: a login of letters, digits, `-` and `_` (the REST API's
 `[bot]` suffix would find the PRs and then match none of them), and
 `owner/name` with nothing a search would read as another qualifier.
@@ -590,8 +595,9 @@ the form that does not apply finds nothing without an error). One search
 per repository keeps each query far from GitHub's 256-character limit,
 whatever a rule lists. Their PRs are hydrated with threads, like authored
 ones, since **unresolved** reads them; a PR only they found and no rule
-matches (a renamed repository the search still resolves) is dropped, since
-nothing would say why it is listed. Such a PR has no search role, so its
+matches (GitHub answering with another author or repository than it was
+asked, which nothing observed so far does) is left out with a warning,
+since listing it would explain nothing. Such a PR has no search role, so its
 `roles` are empty in `--json`, where `adopted` is the field that says it is
 the viewer's.
 

@@ -267,10 +267,16 @@ pub fn fetch_prs(
         }
         pr.roles.clone_from(node_roles);
         pr.adopted = is_adopted(&pr, adopt);
-        // Only an adopted search found it, yet no rule matches it (a
-        // renamed repository): it is nobody's, and nothing would say why it
-        // is listed.
+        // Only an adopted search found it, yet no rule matches it: GitHub
+        // answered with another author or repository than it was asked
+        // (index lag after a transfer, say). Listing it would explain
+        // nothing, and dropping it silently would hide it.
         if pr.roles.is_empty() && !pr.adopted {
+            on_warning(&format!(
+                "{}: an adopted search found it, but its author ({}) and repository match no adopt rule; left out",
+                pr.id(),
+                pr.author.as_deref().unwrap_or("unknown")
+            ));
             continue;
         }
         match index_by_id.get(&pr.id()) {
@@ -842,16 +848,21 @@ mod tests {
         }
 
         #[test]
-        fn a_pr_no_rule_matches_is_dropped() {
-            // A renamed repository: the search still finds it under its
-            // old name, the rule no longer matches it.
+        fn a_pr_no_rule_matches_is_left_out_with_a_warning() {
+            // GitHub answering with another repository than it was asked.
             let gh = FakeGh::with(&[
                 ("author", Ok(("me", vec![], 0))),
-                (IN_WIDGETS, Ok(("me", vec![bump(2, "acme/renamed")], 1))),
+                (IN_WIDGETS, Ok(("me", vec![bump(2, "acme/elsewhere")], 1))),
                 (IN_GADGETS, Ok(("me", vec![], 0))),
             ]);
-            let (prs, _) = fetch_adopting(&gh, &[Role::Author], &rules()).unwrap();
+            let (prs, warnings) = fetch_adopting(&gh, &[Role::Author], &rules()).unwrap();
             assert_eq!(prs, []);
+            assert_eq!(
+                warnings,
+                [
+                    "acme/elsewhere#2: an adopted search found it, but its author (renovate) and repository match no adopt rule; left out"
+                ]
+            );
         }
 
         #[test]

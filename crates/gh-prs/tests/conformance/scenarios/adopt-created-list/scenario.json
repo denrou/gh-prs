@@ -25,7 +25,7 @@
       "author:renovate author:app/renovate repo:acme/widgets": [
         "BOT_APPROVED",
         "BOT_RED",
-        "BOT_RENAMED"
+        "BOT_STRAY"
       ],
       "author:renovate author:app/renovate repo:acme/gadgets": [
         "BOT_THREAD"
@@ -132,14 +132,14 @@
           ]
         }
       },
-      "BOT_RENAMED": {
+      "BOT_STRAY": {
         "number": 48,
         "title": "Update dependency rich to v14",
         "author": {
           "login": "renovate"
         },
         "repository": {
-          "nameWithOwner": "acme/renamed"
+          "nameWithOwner": "acme/elsewhere"
         }
       }
     }

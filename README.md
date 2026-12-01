@@ -325,6 +325,8 @@ default view), where it is searched for alongside your own, and `--json`
 marks it `"adopted": true` (its `roles` are empty when only that search
 found it). `repos` is required: a rule without it would adopt the author's
 PRs everywhere, so it is rejected, and a misspelt repository adopts nothing.
+So does a renamed one, without a word (GitHub's search does not follow a
+rename): after adding or changing a rule, `gh prs -c` shows what it adopts.
 The author is matched as for `mute` (the API's login, a GitHub App without
 `[bot]`, case-insensitively), and the search finds it whether it is a user
 or an App. When a mute rule and an adopt rule match the same PR, adopt wins:
