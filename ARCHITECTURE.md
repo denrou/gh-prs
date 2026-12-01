@@ -235,7 +235,9 @@ Performance notes (measured once; exact figures drift, the ratios hold):
 - Each search is capped at `SEARCH_LIMIT` (100) nodes; searches are
   `sort:updated-desc`, so truncation keeps the most recently updated PRs, and
   when `issueCount` exceeds the cap `fetch_prs()` reports the truncation
-  through its `on_warning` callback (the CLI prints it to stderr).
+  through its `on_warning` callback (the CLI prints it to stderr). A count
+  taken from `--json` stops there too, deliberately: the exact `issueCount`
+  went with `--count`, and past 100 PRs the exact figure changes nothing.
 
 ## Error handling
 

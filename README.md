@@ -155,7 +155,8 @@ that need you, after mute rules, hides and snoozes; with `-c`, `-r` or `-a`,
 every PR of that view. A status bar counts them with `gh prs --json | jq
 length` and can list them in a menu from the same call. It exits non-zero
 when fetching fails, so a script can tell "no PRs" apart from "the lookup
-broke".
+broke". Each search stops at the 100 most recently updated PRs, with a
+warning on stderr, so past that neither the list nor its count is complete.
 
 `--follow` redraws the view in place, in the terminal's alternate screen, like
 `watch`. The interval runs from the end of one refresh to the start of the
