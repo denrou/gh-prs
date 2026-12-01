@@ -92,7 +92,8 @@ pub enum Command {
     #[command(
         long_about = "Squash-merge one or more PRs and delete their branches, approving each one first unless \
         you authored it or already approved it. Every PR is checked before anything is merged — open, not a draft, \
-        no conflicts, not stacked on another open PR, checks green, review not in the way — and one blocked PR \
+        no conflicts, not stacked on another open PR, checks green, review not in the way, \
+        not blocked by the branch rules — and one blocked PR \
         aborts the whole batch. A merge that fails stops the batch at that PR."
     )]
     Merge(MergeArgs),

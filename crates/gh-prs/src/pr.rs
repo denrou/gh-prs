@@ -64,6 +64,28 @@ pub enum Mergeable {
     Unknown,
 }
 
+/// `PullRequest.mergeStateStatus`: GitHub's own word on whether a merge
+/// would go through now. It sees what the rollup does not, such as a
+/// required status that was never set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MergeStateStatus {
+    /// The head is behind its base and the branch rules want it up to date.
+    Behind,
+    /// The branch rules block the merge: a required review or status is
+    /// missing, among others.
+    Blocked,
+    Clean,
+    /// Merge conflicts.
+    Dirty,
+    Draft,
+    /// Mergeable, with passing checks and pre-receive hooks (Enterprise).
+    HasHooks,
+    /// Still being computed, as `Mergeable::Unknown`.
+    Unknown,
+    /// Mergeable, with a status that is not passing but not required.
+    Unstable,
+}
+
 /// `PullRequest.reviewDecision`. `Reported::Missing` is a legitimate value
 /// here: no review policy applies to the PR.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +148,32 @@ impl GraphqlEnum for ReviewDecision {
             Self::Approved => "APPROVED",
             Self::ChangesRequested => "CHANGES_REQUESTED",
             Self::ReviewRequired => "REVIEW_REQUIRED",
+        }
+    }
+}
+
+impl GraphqlEnum for MergeStateStatus {
+    const ALL: &'static [Self] = &[
+        Self::Behind,
+        Self::Blocked,
+        Self::Clean,
+        Self::Dirty,
+        Self::Draft,
+        Self::HasHooks,
+        Self::Unknown,
+        Self::Unstable,
+    ];
+
+    fn graphql_name(self) -> &'static str {
+        match self {
+            Self::Behind => "BEHIND",
+            Self::Blocked => "BLOCKED",
+            Self::Clean => "CLEAN",
+            Self::Dirty => "DIRTY",
+            Self::Draft => "DRAFT",
+            Self::HasHooks => "HAS_HOOKS",
+            Self::Unknown => "UNKNOWN",
+            Self::Unstable => "UNSTABLE",
         }
     }
 }
@@ -248,6 +296,7 @@ impl Role {
 /// CLI's business.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Reason {
+    Blocked,
     CiFailed,
     Conflict,
     NewCommits,
@@ -259,7 +308,8 @@ pub enum Reason {
 }
 
 impl Reason {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
+        Self::Blocked,
         Self::CiFailed,
         Self::Conflict,
         Self::NewCommits,
@@ -273,6 +323,7 @@ impl Reason {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Blocked => "blocked",
             Self::CiFailed => "ci-failed",
             Self::Conflict => "conflict",
             Self::NewCommits => "new-commits",
@@ -307,6 +358,7 @@ pub struct PullRequest {
     pub is_draft: bool,
     pub review_decision: Reported<ReviewDecision>,
     pub mergeable: Reported<Mergeable>,
+    pub merge_state: Reported<MergeStateStatus>,
     pub checks: Checks,
     /// `None` when the viewer never reviewed, only replied in a review
     /// thread, or the 50-node cap hid it.
@@ -384,6 +436,7 @@ pub(crate) mod testing {
             is_draft: false,
             review_decision: Reported::Missing,
             mergeable: Reported::Missing,
+            merge_state: Reported::Missing,
             checks: Checks::NoneConfigured,
             my_review: None,
             latest_reviews_truncated: false,
@@ -463,6 +516,7 @@ mod tests {
         roundtrips::<Mergeable>(3);
         roundtrips::<ReviewDecision>(3);
         roundtrips::<ReviewState>(5);
+        roundtrips::<MergeStateStatus>(8);
         assert_eq!(
             Reported::Known(Mergeable::Unknown).graphql_name(),
             "UNKNOWN"

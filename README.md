@@ -27,7 +27,16 @@ By default it shows only the PRs that need your attention:
   head of another open PR — is held back: merging it now would fold it into
   the parent PR instead of shipping it. It appears here once the parent
   merges and GitHub retargets it to the default branch; in the meantime the
-  explicit views (`-c`/`-a`) still list it.
+  explicit views (`-c`/`-a`) still list it. GitHub must also agree the merge
+  would go through; when it doesn't, the PR is in the next section instead.
+- **Approved but GitHub blocks the merge** — PRs you created that are
+  approved, green and conflict-free, yet GitHub would refuse to merge now.
+  The usual cause is a required status that was never set: GitHub lists only
+  the checks that reported, so CI reads green while the branch rules wait for
+  one more. Each row says why, as GitHub does: `blocked` (a required status,
+  deployment or the like is missing), `behind` (the branch must be updated
+  first), or `unknown` (GitHub is still working it out; it settles within a
+  minute).
 - **CI failed** — PRs you created where a check is failing.
 - **Conflicts to resolve** — PRs you created that have merge conflicts,
   drafts included (the base moved underneath your draft; resolving early is
@@ -241,18 +250,24 @@ computing that — a PR pushed seconds ago is refused, retry shortly), have a
 known head commit, and not be stacked on another open PR (merging would fold
 it into the parent instead of shipping it). Checks must be green or absent,
 and the review decision must not stand in the way: approved, not required, or
-required on a PR your own approval is about to satisfy. Once the batch is
+required on a PR your own approval is about to satisfy. Nor must GitHub's own
+verdict: a PR it reports blocked by the branch rules (a required status never
+set, say) or behind its base is refused, unless your approval may be what it
+is waiting for. Once the batch is
 under way, the first merge that fails stops it, and the PRs left untouched are
 listed so you can rerun with just those. Each merge is pinned to the head
 commit that was checked, so a push landing in between makes GitHub refuse it
 rather than merging something you didn't look at.
 
 Two flags relax the checks the way `gh pr merge` itself does. `--auto` enables
-auto-merge instead of merging now, so running or failing checks and a pending
-review requirement are left to GitHub to wait on; a standing "changes
+auto-merge instead of merging now, so running or failing checks, a pending
+review requirement and the branch rules are left to GitHub to wait on (a
+required status nobody ever sets keeps it waiting, and so does a branch behind
+its base until someone updates it; the PR stays under
+**Approved but GitHub blocks the merge** meanwhile); a standing "changes
 requested" review still blocks. `--admin` uses administrator privileges to
-bypass branch protection, so checks and the review decision are not
-preflighted at all. Neither lifts the unconditional checks above, and they
+bypass branch protection, so checks, the review decision and GitHub's verdict
+are not preflighted at all. Neither lifts the unconditional checks above, and they
 can't be combined.
 
 This is the one subcommand that writes to GitHub — it runs `gh pr review

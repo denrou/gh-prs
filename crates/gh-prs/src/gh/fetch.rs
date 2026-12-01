@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use serde_json::Value;
 
 use super::parse::{RawPr, Unrecognised, to_pull_request};
-use super::queries::{SEARCH_QUERY, hydrate_query, pr_query};
+use super::queries::{MERGE_INFO_PREVIEW, SEARCH_QUERY, hydrate_query, pr_query};
 use super::{GhError, Runner, SearchResult, Task, flags, gather, graphql, nodes_by_id, search_ids};
 use crate::adopt::{AdoptRule, is_adopted};
 use crate::attention::{Staleness, attention_reasons};
@@ -89,7 +89,10 @@ fn hydrate(
         runner,
         context,
         &hydrate_query(),
-        &flags(&[("-F", format!("withThreads={with_threads}"))]),
+        &flags(&[
+            ("-H", MERGE_INFO_PREVIEW.to_owned()),
+            ("-F", format!("withThreads={with_threads}")),
+        ]),
         ids,
     )
 }
@@ -342,6 +345,7 @@ pub fn fetch_pr(
     let context = format!("Lookup of {url}");
     let mut args = host_args(url);
     args.extend(flags(&[
+        ("-H", MERGE_INFO_PREVIEW.to_owned()),
         ("-f", format!("query={}", pr_query())),
         ("-f", format!("url={url}")),
         ("-F", "withThreads=true".to_owned()),
@@ -566,6 +570,13 @@ mod tests {
         Recorder::new(move || failed(stderr))
     }
 
+    /// The query carries `mergeStateStatus`, which an older Enterprise
+    /// Server serves only under the preview.
+    fn sends_merge_info_preview(args: &[String]) -> bool {
+        args.windows(2)
+            .any(|pair| pair[0] == "-H" && pair[1] == MERGE_INFO_PREVIEW)
+    }
+
     fn message<T: std::fmt::Debug>(result: Result<T, GhError>) -> String {
         result.unwrap_err().0
     }
@@ -582,6 +593,7 @@ mod tests {
             "isDraft": false,
             "reviewDecision": "REVIEW_REQUIRED",
             "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
             "repository": {"nameWithOwner": "acme/widgets"},
             "author": {"login": "octocat"},
             "reviewRequests": {"nodes": []},
@@ -891,6 +903,7 @@ mod tests {
         fn fragment_requests_every_field_the_parser_reads() {
             for field in [
                 "headRefOid",
+                "mergeStateStatus",
                 "reviewRequests",
                 "latestReviews",
                 "latestOpinionatedReviews",
@@ -980,6 +993,9 @@ mod tests {
             let calls = runner.calls();
             assert!(calls[0].contains(&"withThreads=true".to_owned()));
             assert!(calls[1].contains(&"withThreads=false".to_owned()));
+            for call in &calls {
+                assert!(sends_merge_info_preview(call), "{call:?}");
+            }
             let ids: Vec<&String> = calls[0]
                 .iter()
                 .filter(|a| a.starts_with("ids[]="))
@@ -1399,6 +1415,7 @@ mod tests {
             assert!(args.contains(&format!("url={URL}")));
             assert!(args.contains(&"withThreads=true".to_owned()));
             assert!(!args.contains(&"--hostname".to_owned()));
+            assert!(sends_merge_info_preview(args));
         }
 
         #[test]

@@ -5,20 +5,27 @@
 //! the one place the tool decides to *write* to GitHub, and a merge is
 //! irreversible, so the house fail-safe direction applies at its strictest:
 //! every unknown is a blocker, and only positive evidence lets a PR through.
+//! One axis is the deliberate exception: GitHub's merge state, which only
+//! GitHub enforces (see `merge_state_blocker`).
 
-use crate::pr::{Checks, Mergeable, PrState, PullRequest, Reported, ReviewDecision, ReviewState};
+use crate::pr::{
+    Checks, MergeStateStatus, Mergeable, PrState, PullRequest, Reported, ReviewDecision,
+    ReviewState,
+};
 
 /// How the merge is asked for. The CLI makes `--admin` and `--auto`
 /// mutually exclusive; this type makes the combination unrepresentable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MergeMode {
-    /// Merge now; checks and the review decision must allow it.
+    /// Merge now; checks, the review decision and the merge state must
+    /// allow it.
     Now,
-    /// GitHub's administrator bypass: checks and the review decision are
-    /// not preflighted.
+    /// GitHub's administrator bypass: checks, the review decision and the
+    /// merge state are not preflighted.
     Admin,
-    /// Auto-merge: GitHub waits for checks and pending reviews, but a
-    /// standing changes-requested review still blocks (a human objected).
+    /// Auto-merge: GitHub waits for checks, pending reviews and the branch
+    /// rules (for good, if a required status never comes), but a standing
+    /// changes-requested review still blocks (a human objected).
     Auto,
 }
 
@@ -102,7 +109,56 @@ pub fn merge_blockers(pr: &PullRequest, mode: MergeMode) -> Vec<String> {
             ));
         }
     }
+    if mode == MergeMode::Now {
+        merge_state_blocker(pr, &mut blockers);
+    }
     blockers
+}
+
+/// GitHub's own verdict, for a merge now.
+///
+/// Deliberate: unlike every other axis, an unknown state passes. The branch
+/// rules are GitHub's to enforce, so a wrong guess can only cost a refused
+/// merge, never a bad one; this blocker exists to keep a batch from
+/// stopping halfway on a PR `gh pr merge` would refuse. `BLOCKED` is named
+/// only when nothing above explains it already (failing checks, a missing
+/// review), and not when the viewer's approval, about to be submitted, may
+/// be what lifts it: then the merge goes to GitHub, which decides with the
+/// approval in, and refuses it if a status is missing too. A missing
+/// decision counts here: a ruleset can require a review that GitHub's
+/// `reviewDecision` does not report.
+fn merge_state_blocker(pr: &PullRequest, blockers: &mut Vec<String>) {
+    let approval_may_unblock = should_approve(pr)
+        && matches!(
+            pr.review_decision,
+            Reported::Known(ReviewDecision::ReviewRequired) | Reported::Missing
+        );
+    match pr.merge_state {
+        Reported::Known(MergeStateStatus::Behind) => blockers.push(
+            "is behind its base branch, which the branch rules require it to be up to date with \
+             (gh pr update-branch brings it up)"
+                .to_owned(),
+        ),
+        Reported::Known(MergeStateStatus::Blocked)
+            if blockers.is_empty() && !approval_may_unblock =>
+        {
+            blockers.push(
+                "is blocked by the branch rules (a required status or review may be missing)"
+                    .to_owned(),
+            );
+        }
+        Reported::Known(
+            MergeStateStatus::Blocked
+            | MergeStateStatus::Clean
+            | MergeStateStatus::Dirty
+            | MergeStateStatus::Draft
+            | MergeStateStatus::HasHooks
+            | MergeStateStatus::Unknown
+            | MergeStateStatus::Unstable,
+        )
+        | Reported::Unrecognised(_)
+        | Reported::Missing => {}
+    }
 }
 
 #[cfg(test)]
@@ -117,9 +173,122 @@ mod tests {
             state: Reported::Known(PrState::Open),
             review_decision: Reported::Known(ReviewDecision::Approved),
             mergeable: Reported::Known(Mergeable::Mergeable),
+            merge_state: Reported::Known(MergeStateStatus::Clean),
             checks: Checks::Success,
             head: oid("cafe"),
             ..pr()
+        }
+    }
+
+    fn in_state(state: MergeStateStatus, pr: PullRequest) -> PullRequest {
+        PullRequest {
+            merge_state: Reported::Known(state),
+            ..pr
+        }
+    }
+
+    const BLOCKED: &str =
+        "is blocked by the branch rules (a required status or review may be missing)";
+    const BEHIND: &str = "is behind its base branch, which the branch rules require it to be up to date with (gh pr update-branch brings it up)";
+
+    #[test]
+    fn blocked_by_the_branch_rules_blocks_a_merge_now() {
+        // Approved and green, but GitHub still blocks it: my approval,
+        // were it given, would change nothing.
+        for pr in [clean(), authored(clean())] {
+            let pr = in_state(MergeStateStatus::Blocked, pr);
+            assert_eq!(merge_blockers(&pr, MergeMode::Now), [BLOCKED]);
+            // --auto waits for the requirement, --admin bypasses it.
+            assert!(merge_blockers(&pr, MergeMode::Auto).is_empty());
+            assert!(merge_blockers(&pr, MergeMode::Admin).is_empty());
+        }
+    }
+
+    #[test]
+    fn blocked_goes_through_when_my_approval_may_lift_it() {
+        let pr = in_state(
+            MergeStateStatus::Blocked,
+            decision(ReviewDecision::ReviewRequired),
+        );
+        assert!(should_approve(&pr));
+        assert!(merge_blockers(&pr, MergeMode::Now).is_empty());
+        // Already approved by me: still awaiting review, which explains
+        // the block, so the merge state adds nothing.
+        let approved = PullRequest {
+            my_review: my_review(ReviewState::Approved, "cafe"),
+            ..pr
+        };
+        assert_eq!(
+            merge_blockers(&approved, MergeMode::Now),
+            ["is still awaiting review"]
+        );
+    }
+
+    #[test]
+    fn blocked_goes_through_on_no_decision_when_my_approval_may_lift_it() {
+        // A ruleset can require a review while GitHub reports no decision
+        // at all (seen live on 2026-12-01).
+        let pr = PullRequest {
+            review_decision: Reported::Missing,
+            ..in_state(MergeStateStatus::Blocked, clean())
+        };
+        assert!(should_approve(&pr));
+        assert!(merge_blockers(&pr, MergeMode::Now).is_empty());
+        // Already approved by me: my approval is not what it waits for.
+        let approved = PullRequest {
+            my_review: my_review(ReviewState::Approved, "cafe"),
+            ..pr
+        };
+        assert_eq!(merge_blockers(&approved, MergeMode::Now), [BLOCKED]);
+    }
+
+    #[test]
+    fn blocked_is_named_only_when_nothing_else_explains_it() {
+        let failing = PullRequest {
+            checks: Checks::Failure,
+            ..in_state(MergeStateStatus::Blocked, clean())
+        };
+        assert_eq!(
+            merge_blockers(&failing, MergeMode::Now),
+            ["has failing checks"]
+        );
+        let behind_and_failing = PullRequest {
+            checks: Checks::Failure,
+            ..in_state(MergeStateStatus::Behind, clean())
+        };
+        assert_eq!(
+            merge_blockers(&behind_and_failing, MergeMode::Now),
+            ["has failing checks", BEHIND]
+        );
+    }
+
+    #[test]
+    fn behind_blocks_a_merge_now() {
+        let pr = in_state(MergeStateStatus::Behind, clean());
+        assert_eq!(merge_blockers(&pr, MergeMode::Now), [BEHIND]);
+        assert!(merge_blockers(&pr, MergeMode::Auto).is_empty());
+        assert!(merge_blockers(&pr, MergeMode::Admin).is_empty());
+        // My approval cannot bring the branch up to date.
+        let awaiting_me = in_state(
+            MergeStateStatus::Behind,
+            decision(ReviewDecision::ReviewRequired),
+        );
+        assert!(should_approve(&awaiting_me));
+        assert_eq!(merge_blockers(&awaiting_me, MergeMode::Now), [BEHIND]);
+    }
+
+    #[test]
+    fn an_unknown_merge_state_is_left_to_github() {
+        for state in [
+            Reported::Known(MergeStateStatus::Unknown),
+            Reported::Unrecognised("QUEUED".to_owned()),
+            Reported::Missing,
+        ] {
+            let pr = PullRequest {
+                merge_state: state.clone(),
+                ..clean()
+            };
+            assert!(merge_blockers(&pr, MergeMode::Now).is_empty(), "{state:?}");
         }
     }
 

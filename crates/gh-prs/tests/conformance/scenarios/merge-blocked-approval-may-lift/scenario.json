@@ -1,0 +1,177 @@
+{
+  "args": [
+    "merge",
+    "20",
+    "-R",
+    "acme/widgets",
+    "--no-color"
+  ],
+  "gh": {
+    "viewer": "me",
+    "nodes": {
+      "A_READY": {
+        "number": 10,
+        "title": "Ship the parser",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "CLEAN"
+      },
+      "A_BLOCKED": {
+        "number": 11,
+        "title": "Ship the cache",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "BLOCKED"
+      },
+      "A_BEHIND": {
+        "number": 12,
+        "title": "Ship the search",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "BEHIND"
+      },
+      "A_COMPUTING": {
+        "number": 13,
+        "title": "Ship the docs",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "UNKNOWN"
+      },
+      "A_AWAITING": {
+        "number": 14,
+        "title": "Ship the flags",
+        "author": {
+          "login": "me"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "BLOCKED"
+      },
+      "BOT_BLOCKED": {
+        "number": 40,
+        "title": "Update dependency httpx to v1",
+        "author": {
+          "login": "renovate"
+        },
+        "reviewDecision": "APPROVED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "BLOCKED",
+        "latestReviews": {
+          "nodes": [
+            {
+              "author": {
+                "login": "me"
+              },
+              "state": "APPROVED",
+              "commit": {
+                "oid": "head-40"
+              }
+            }
+          ]
+        }
+      },
+      "R_REVIEW": {
+        "number": 20,
+        "title": "Fix the parser",
+        "author": {
+          "login": "alice"
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        },
+        "mergeStateStatus": "BLOCKED",
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "me"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
