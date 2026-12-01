@@ -14,7 +14,8 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::pr::{
-    Checks, Mergeable, Oid, PullRequest, Reason, Reported, ReviewDecision, ReviewState, Role,
+    Checks, MergeStateStatus, Mergeable, Oid, PullRequest, Reason, Reported, ReviewDecision,
+    ReviewState, Role,
 };
 
 /// A Monday to anchor the week for the skip-weekends clock, and the offset
@@ -182,7 +183,13 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
                     && matches!(pr.mergeable, Reported::Known(Mergeable::Mergeable))
                     && !pr.stacked
                 {
-                    reasons.insert(Reason::Ready);
+                    // Ready needs GitHub's word that the merge would go
+                    // through; anything else keeps it in sight as blocked.
+                    reasons.insert(if merges_now(&pr.merge_state) {
+                        Reason::Ready
+                    } else {
+                        Reason::Blocked
+                    });
                 }
             }
             Checks::Pending => {}
@@ -207,6 +214,30 @@ pub fn attention_reasons(pr: &PullRequest, staleness: Option<&Staleness>) -> BTr
         }
     }
     reasons
+}
+
+/// True when GitHub says a merge would go through now.
+///
+/// The rollup lists only the checks that reported, so an approved, green
+/// PR can still be blocked by a required status that was never set; the
+/// merge state is where GitHub says so. Positive evidence only, as for
+/// `mergeable`: a state still being computed, or one this version doesn't
+/// know, is not "mergeable".
+fn merges_now(state: &Reported<MergeStateStatus>) -> bool {
+    match state {
+        Reported::Known(
+            MergeStateStatus::Clean | MergeStateStatus::HasHooks | MergeStateStatus::Unstable,
+        ) => true,
+        Reported::Known(
+            MergeStateStatus::Behind
+            | MergeStateStatus::Blocked
+            | MergeStateStatus::Dirty
+            | MergeStateStatus::Draft
+            | MergeStateStatus::Unknown,
+        )
+        | Reported::Unrecognised(_)
+        | Reported::Missing => false,
+    }
 }
 
 /// True when an owned PR has the approval it needs to ship.
@@ -309,7 +340,9 @@ mod tests {
     use crate::pr::testing::{at, my_review, oid, pr, reasons, roles};
     use crate::pr::{ChangesRequested, MyReview, Oid};
 
-    use Reason::{CiFailed, Conflict, NewCommits, Ready, Review, Stale, StaleDraft, Unresolved};
+    use Reason::{
+        Blocked, CiFailed, Conflict, NewCommits, Ready, Review, Stale, StaleDraft, Unresolved,
+    };
     use Role::{Author, ReviewRequested, ReviewedBy};
 
     const NOW: &str = "2026-07-27T12:00:00Z";
@@ -639,6 +672,7 @@ mod tests {
                 review_decision: known(ReviewDecision::Approved),
                 checks,
                 mergeable: known(mergeable),
+                merge_state: known(MergeStateStatus::Clean),
                 ..pr()
             }
         }
@@ -651,6 +685,68 @@ mod tests {
                     reasons(&[Ready])
                 );
             }
+        }
+
+        #[test]
+        fn a_merge_state_that_lets_the_merge_through_is_ready() {
+            for state in [
+                MergeStateStatus::Clean,
+                MergeStateStatus::HasHooks,
+                MergeStateStatus::Unstable,
+            ] {
+                let pr = PullRequest {
+                    merge_state: known(state),
+                    ..approved(Checks::Success, Mergeable::Mergeable)
+                };
+                assert_eq!(bare(&pr), reasons(&[Ready]), "{state:?}");
+            }
+        }
+
+        #[test]
+        fn approved_and_green_but_blocked_by_github_is_blocked() {
+            // A required status never set: the rollup is green, GitHub
+            // says BLOCKED. Anything short of GitHub's word reads the same.
+            for state in [
+                known(MergeStateStatus::Blocked),
+                known(MergeStateStatus::Behind),
+                known(MergeStateStatus::Unknown),
+                Reported::Unrecognised("QUEUED".to_owned()),
+                Reported::Missing,
+            ] {
+                let pr = PullRequest {
+                    merge_state: state.clone(),
+                    ..approved(Checks::NoneConfigured, Mergeable::Mergeable)
+                };
+                assert_eq!(bare(&pr), reasons(&[Blocked]), "{state:?}");
+            }
+        }
+
+        #[test]
+        fn the_merge_state_only_splits_ready() {
+            let blocked = |pr: PullRequest| PullRequest {
+                merge_state: known(MergeStateStatus::Blocked),
+                ..pr
+            };
+            let awaiting_review = PullRequest {
+                review_decision: known(ReviewDecision::ReviewRequired),
+                ..approved(Checks::Success, Mergeable::Mergeable)
+            };
+            let stacked = PullRequest {
+                stacked: true,
+                ..approved(Checks::Success, Mergeable::Mergeable)
+            };
+            for pr in [
+                approved(Checks::Pending, Mergeable::Mergeable),
+                approved(Checks::Success, Mergeable::Unknown),
+                awaiting_review,
+                stacked,
+            ] {
+                assert_eq!(bare(&blocked(pr.clone())), reasons(&[]), "{pr:?}");
+            }
+            assert_eq!(
+                bare(&blocked(approved(Checks::Failure, Mergeable::Conflicting))),
+                reasons(&[CiFailed, Conflict])
+            );
         }
 
         #[test]
@@ -801,6 +897,7 @@ mod tests {
                 review_decision: known(ReviewDecision::Approved),
                 checks: Checks::Success,
                 mergeable: known(Mergeable::Mergeable),
+                merge_state: known(MergeStateStatus::Clean),
                 unresolved_feedback: true,
                 ..pr()
             };
@@ -1024,6 +1121,7 @@ mod tests {
                 review_decision: known(ReviewDecision::Approved),
                 checks: Checks::Success,
                 mergeable: known(Mergeable::Mergeable),
+                merge_state: known(MergeStateStatus::Clean),
                 ..stale_pr()
             };
             assert_eq!(timed(&failing), reasons(&[CiFailed]));
@@ -1153,6 +1251,7 @@ mod tests {
                 review_decision: known(ReviewDecision::Approved),
                 checks: Checks::Success,
                 mergeable: known(Mergeable::Mergeable),
+                merge_state: known(MergeStateStatus::Clean),
                 ..fresh_draft()
             };
             assert_eq!(timed(&pr), reasons(&[]));
@@ -1221,6 +1320,7 @@ mod tests {
                 review_decision: known(ReviewDecision::Approved),
                 checks: Checks::Success,
                 mergeable: known(Mergeable::Mergeable),
+                merge_state: known(MergeStateStatus::Clean),
                 ..adopted()
             }
         }
@@ -1228,6 +1328,15 @@ mod tests {
         #[test]
         fn approved_green_is_ready() {
             assert_eq!(timed(&approved_green()), reasons(&[Ready]));
+        }
+
+        #[test]
+        fn approved_green_without_its_required_status_is_blocked() {
+            let pr = PullRequest {
+                merge_state: known(MergeStateStatus::Blocked),
+                ..approved_green()
+            };
+            assert_eq!(timed(&pr), reasons(&[Blocked]));
         }
 
         #[test]
@@ -1330,6 +1439,7 @@ mod tests {
                 review_decision: Reported::Missing,
                 checks: Checks::Success,
                 mergeable: known(Mergeable::Mergeable),
+                merge_state: known(MergeStateStatus::Clean),
                 my_review: my_review(ReviewState::Approved, commit),
                 head: oid("head"),
                 ..adopted()

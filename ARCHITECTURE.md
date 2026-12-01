@@ -43,8 +43,9 @@ a merge, an unrecognised review state counting as submitted for
 `--json` never styled.
 
 - **`pr.rs`** — `PullRequest` and the type model the fail-safe rules rest on
-  (see Type model below): `Reported<T>`, `Mergeable`, `ReviewDecision`,
-  `ReviewState`, `Checks`, `Oid`, `Labels`, `Role`, `Reason`.
+  (see Type model below): `Reported<T>`, `Mergeable`, `MergeStateStatus`,
+  `ReviewDecision`, `ReviewState`, `Checks`, `Oid`, `Labels`, `Role`,
+  `Reason`.
 - **`attention.rs`** — Pure attention policy: `attention_reasons()`, the
   **stale** and **stale-draft** nudges (`Staleness`, `DEFAULT_STALE_AFTER`).
   No `gh` calls.
@@ -103,7 +104,9 @@ Every fail-safe rule below is about unknown values, so the rule is:
   (one consumer, the stale nudges: the timeline reduced to one date, `None`
   when anything in it is unknown).
 - **Carried to the policy code:** `mergeable` (**ready** wants positive
-  evidence, while **review** keeps `UNKNOWN` visible), `review_decision`
+  evidence, while **review** keeps `UNKNOWN` visible), `merge_state`
+  (**ready** wants positive evidence, while the merge preflight blocks only
+  on a state gh refuses), `review_decision`
   (see Merging), `labels` (only the mute rules can say what an incomplete
   list means), and the standing changes-requested reviews (only the stale
   nudge reads them, and it inverts the usual fail direction).
@@ -311,7 +314,22 @@ A non-draft PR needs attention when any of these hold:
   as **ready** when the parent merges and GitHub retargets it to the default
   branch; explicit views (`-c`/`-a`/`--json`) still list it. Being stacked
   gates only **ready**: **conflict**, **ci-failed**, and reviewer-side
-  reasons are per-PR concerns and still fire.
+  reasons are per-PR concerns and still fire. Last, GitHub must say the merge
+  would go through: `mergeStateStatus` `CLEAN`, `HAS_HOOKS` or `UNSTABLE`
+  (mergeable, with a non-required status not passing). Anything else turns
+  **ready** into **blocked**, below.
+- **blocked** — everything **ready** asks holds, but GitHub's merge state
+  does not let the merge through. The case it exists for: a required status
+  that was never set (one a tool posts, say), which `statusCheckRollup` does
+  not list, so the rollup reads green while GitHub reports `BLOCKED` and
+  `gh pr merge` refuses. `BEHIND` (the branch rules want the head up to date)
+  lands here too, and so do `UNKNOWN` (still computing, usually for a moment)
+  and a missing or unrecognised state: positive evidence for **ready**, but
+  in sight rather than in no section. The row shows the state lowercased, as
+  the next step differs (set the status, update the branch, wait). Only an
+  approved PR gets here, so the other `BLOCKED` causes, a missing review
+  above all, never do; what is left is a required status, deployment or
+  conversation resolution, signed commits and the like.
 - **ci-failed** — you authored it and a check is failing.
 - **conflict** — you authored it and it has merge conflicts (independent of
   `ci-failed`; a PR can have both).
@@ -744,13 +762,23 @@ evidence on every axis and the CLI runs in two phases:
    the viewer's own imminent approval may satisfy it (`should_approve`); a
    decision this version doesn't recognise does too (a value GitHub adds
    later must not let a merge through), while a missing one passes (no
-   review policy applies). `--auto`
-   hands checks and a pending review requirement to GitHub's auto-merge (it
-   waits for them) but keeps blocking on `CHANGES_REQUESTED` — a human
-   objected — and on an unrecognised decision. `--admin` mirrors GitHub's administrator bypass: checks and the
-   review decision are not preflighted; the unconditional blockers still are
-   (GitHub refuses drafts and conflicts even to admins, and stacking is about
-   _where_ the merge lands, not permissions).
+   review policy applies). The merge state must not be one `gh pr merge`
+   refuses without a flag: `BEHIND` blocks, and so does `BLOCKED` unless
+   the viewer's imminent approval may be what lifts it (`should_approve`
+   on a `REVIEW_REQUIRED` decision); then the merge goes to GitHub, which
+   decides with the approval in. This axis deliberately inverts the rule
+   above: an unknown, missing or unrecognised merge state passes, because
+   the branch rules are GitHub's to enforce, so a wrong guess here can only
+   cost a refused merge, never a bad one, and the blocker exists only to
+   keep a batch from stopping halfway. `--auto`
+   hands checks, a pending review requirement and the merge state to
+   GitHub's auto-merge (it waits for them) but keeps blocking on
+   `CHANGES_REQUESTED` — a human objected — and on an unrecognised
+   decision. `--admin` mirrors GitHub's administrator bypass: checks, the
+   review decision and the merge state are not preflighted; the
+   unconditional blockers still are (GitHub refuses drafts and conflicts
+   even to admins, and stacking is about _where_ the merge lands, not
+   permissions).
 2. **Act in order, stop at the first failure.** Unlike snoozing (skip-and-
    continue is harmless there), an approve or merge failure stops the batch;
    the PRs not attempted are named so the user can rerun with just those.
@@ -793,7 +821,7 @@ formatting rules are unit tests, the refusals are scenarios.
 - The CLI, exit codes (`0` success, `1` failure or partial batch, `2` usage
   error), the store files and `--json` (field names, order, `""` for a
   missing value, sorted `roles` and `attentionReasons`, `adopted` after
-  `roles`) are a contract with
+  `roles`, `mergeStateStatus` after `mergeable`) are a contract with
   scripts and with the stores the Python versions wrote: change them
   deliberately, with a conformance scenario.
 - `--json` is a scripting interface: plain UTF-8 JSON, never coloured.

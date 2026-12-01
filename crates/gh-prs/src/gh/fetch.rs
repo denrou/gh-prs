@@ -610,6 +610,7 @@ mod tests {
             "isDraft": false,
             "reviewDecision": "REVIEW_REQUIRED",
             "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
             "repository": {"nameWithOwner": "acme/widgets"},
             "author": {"login": "octocat"},
             "reviewRequests": {"nodes": []},

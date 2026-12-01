@@ -11,7 +11,7 @@ use crate::pr::{Checks, PullRequest, Reason, Reported, ReviewDecision};
 const REPO_MIN: usize = 8;
 
 /// The attention view's sections, in display order.
-const SECTIONS: [(Reason, &str, Style); 8] = [
+const SECTIONS: [(Reason, &str, Style); 9] = [
     (Reason::Review, "Needs your review", bold(AnsiColor::Cyan)),
     (
         Reason::NewCommits,
@@ -19,6 +19,11 @@ const SECTIONS: [(Reason, &str, Style); 8] = [
         bold(AnsiColor::Magenta),
     ),
     (Reason::Ready, "Ready to ship", bold(AnsiColor::Green)),
+    (
+        Reason::Blocked,
+        "Approved but GitHub blocks the merge",
+        bold(AnsiColor::Yellow),
+    ),
     (Reason::CiFailed, "CI failed", bold(AnsiColor::Red)),
     (
         Reason::Conflict,
@@ -110,6 +115,13 @@ fn checks_cell(pr: &PullRequest) -> Cell {
     }
 }
 
+fn merge_state_cell(pr: &PullRequest) -> Cell {
+    match pr.merge_state.graphql_name() {
+        "" => cell("—", DIM),
+        state => cell(state.to_lowercase(), fg(AnsiColor::Yellow)),
+    }
+}
+
 /// The default view: one section per reason, a PR in every section it
 /// qualifies for.
 pub fn attention(prs: &[PullRequest], screen: usize) {
@@ -142,6 +154,11 @@ pub fn attention(prs: &[PullRequest], screen: usize) {
                 ];
                 if show_author {
                     row.push(author_cell(pr));
+                }
+                // Why GitHub blocks it: a missing required status reads
+                // "blocked", a branch to update "behind".
+                if reason == Reason::Blocked {
+                    row.push(merge_state_cell(pr));
                 }
                 row.push(cell(updated_date(pr), DIM));
                 row
@@ -192,6 +209,7 @@ struct JsonPr<'a> {
     review_decision: &'a str,
     checks_state: &'a str,
     mergeable: &'a str,
+    merge_state_status: &'a str,
     my_review_state: &'a str,
     my_review_commit: &'a str,
     head_ref_oid: &'a str,
@@ -239,6 +257,7 @@ pub fn json(prs: &[PullRequest]) -> String {
                 review_decision: pr.review_decision.graphql_name(),
                 checks_state: pr.checks.graphql_name(),
                 mergeable: pr.mergeable.graphql_name(),
+                merge_state_status: pr.merge_state.graphql_name(),
                 my_review_state: my_review.map_or("", |review| review.state.graphql_name()),
                 my_review_commit: my_review
                     .and_then(|review| review.commit.as_ref())

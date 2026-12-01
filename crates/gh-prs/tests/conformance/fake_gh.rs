@@ -181,6 +181,7 @@ fn complete_node(id: &str, partial: &Value, with_threads: bool) -> Value {
         "isDraft": false,
         "reviewDecision": null,
         "mergeable": "MERGEABLE",
+        "mergeStateStatus": "CLEAN",
         "headRefOid": format!("head-{number}"),
         "baseRef": { "associatedPullRequests": { "totalCount": 0 } },
         "repository": { "nameWithOwner": repo },

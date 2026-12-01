@@ -52,6 +52,7 @@ pub(super) struct RawPr {
     is_draft: Option<bool>,
     review_decision: Option<String>,
     mergeable: Option<String>,
+    merge_state_status: Option<String>,
     head_ref_oid: Option<String>,
     base_ref: Option<BaseRef>,
     /// An identity field (it keys de-duplication), so required.
@@ -268,6 +269,11 @@ pub(super) fn to_pull_request(
             &mut report,
         ),
         mergeable: reported(raw.mergeable.as_deref(), "mergeable", &mut report),
+        merge_state: reported(
+            raw.merge_state_status.as_deref(),
+            "mergeStateStatus",
+            &mut report,
+        ),
         checks: checks(raw.commits.as_ref(), &mut report),
         my_review,
         // No nodes at all is no evidence the page is short: unknown reads as
@@ -440,6 +446,7 @@ mod tests {
             "isDraft": false,
             "reviewDecision": "REVIEW_REQUIRED",
             "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
             "repository": {"nameWithOwner": "acme/widgets"},
             "author": {"login": "octocat"},
             "reviewRequests": {"nodes": []},

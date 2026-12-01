@@ -22,6 +22,7 @@ fragment prFields on PullRequest {
   isDraft
   reviewDecision
   mergeable
+  mergeStateStatus
   headRefOid
   baseRef { associatedPullRequests(states: OPEN) { totalCount } }
   repository { nameWithOwner }
